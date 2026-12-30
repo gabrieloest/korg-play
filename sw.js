@@ -1,4 +1,4 @@
-const CACHE_NAME = "korg-play-cache-v19";
+const CACHE_NAME = "korg-play-cache-v20";
 const BASE_PATH = "/korg-play";
 
 const PRECACHE_URLS = [
@@ -7,6 +7,7 @@ const PRECACHE_URLS = [
   `${BASE_PATH}/styles.css`,
   `${BASE_PATH}/app.js`,
   `${BASE_PATH}/manifest.json`,
+  `${BASE_PATH}/assets/world_map.webp`,
 
   // Heróis
   `${BASE_PATH}/assets/cards/warrior.webp`,

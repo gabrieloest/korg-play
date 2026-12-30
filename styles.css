@@ -1281,127 +1281,98 @@ textarea {
 }
 
 /* =========================================================================
-   MAPA VISUAL DA MASMORRA (ROTA POR TIER)
+   MAPA VISUAL INTERATIVO (SOBRE world_map.webp — 9:16)
    ========================================================================= */
-.world-map {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  padding: 6px 0;
-}
-
-.map-node-town {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  background: #1c1c22;
-  border: 1px solid #26262f;
-  border-radius: 10px;
-  color: #f4f4f5;
-  text-align: left;
-  width: 100%;
-  cursor: pointer;
-}
-
-.map-node-town.current {
-  border-color: #f59e0b;
-  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35), 0 0 14px rgba(245, 158, 11, 0.16);
-}
-
-.map-node-town:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.map-connector {
-  position: relative;
-  height: 18px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.map-connector::before {
-  content: '';
-  width: 2px;
-  height: 100%;
-  background: #26262f;
-}
-
-.map-tier-label {
-  position: absolute;
-  background: #121216;
-  color: #a1a1aa;
-  border: 1px solid #26262f;
-  border-radius: 99px;
-  padding: 1px 8px;
-  font-size: 0.65rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-}
-
-.map-tier-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-
-.map-node {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
+.world-map-card {
   padding: 10px;
-  background: #1c1c22;
-  border: 1px solid #26262f;
+}
+
+.world-map-canvas {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 9 / 16;
   border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid #26262f;
+  background: #121216;
+}
+
+.world-map-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.map-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 8px;
+  min-width: 112px;
+  max-width: 44%;
+  border-radius: 8px;
+  background: rgba(18, 18, 22, 0.86);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   color: #f4f4f5;
-  text-align: left;
+  text-align: center;
   cursor: pointer;
-  min-width: 0;
-  transition: border-color 0.15s ease, transform 0.1s ease;
+  z-index: 2;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.map-node:active:not(:disabled) {
-  transform: scale(0.98);
+.map-pin:active:not(:disabled) {
+  transform: translate(-50%, -50%) scale(0.95);
 }
 
-.map-node.current {
-  border-color: #f59e0b;
-  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35), 0 0 14px rgba(245, 158, 11, 0.16);
+.map-pin.current {
+  border: 2px solid #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.28), 0 0 14px rgba(245, 158, 11, 0.45);
+  z-index: 4;
 }
 
-.map-node.cleared {
+.map-pin.cleared {
   border-color: rgba(245, 158, 11, 0.45);
-  background: rgba(245, 158, 11, 0.06);
-  opacity: 0.78;
+  opacity: 0.72;
 }
 
-.map-node:disabled {
+.map-pin:disabled {
   cursor: default;
 }
 
-.map-node-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 4px;
+.map-pin-name {
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
-.map-node-name {
-  font-size: 0.82rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.map-node-sub {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.68rem;
+.map-pin-meta {
+  font-size: 0.62rem;
   color: #a1a1aa;
+  line-height: 1.1;
+}
+
+.map-pin-badge {
+  margin-top: 2px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  background: #26262f;
+  color: #e4e4e7;
+}
+
+.map-pin.current .map-pin-badge,
+.map-pin.cleared .map-pin-badge {
+  background: #f59e0b;
+  color: #121216;
 }

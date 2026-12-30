@@ -2376,85 +2376,77 @@
     renderAll();
   }
 
-  function renderWorldMapHtml() {
-    const locs = getRuleset().locations || DEFAULT_RULESET.locations;
-    const p = state.player;
-    const townCost = getTownTravelCost();
-    const tiers = [1, 2, 3, 4];
+  const MAP_COORDS = {
+  town:    { top: '16%', left: '50%' },
+  forest:  { top: '31%', left: '24%' },
+  ruins:   { top: '35%', left: '76%' },
+  mines:   { top: '48%', left: '24%' },
+  swamp:   { top: '51%', left: '76%' },
+  crypt:   { top: '69%', left: '24%' },
+  tower:   { top: '74%', left: '76%' },
+  citadel: { top: '89%', left: '24%' },
+  abyss:   { top: '91%', left: '76%' }
+};
 
-    const townNodeHtml = `
+function renderWorldMapHtml() {
+  const locs = getRuleset().locations || DEFAULT_RULESET.locations;
+  const p = state.player;
+  const townCost = getTownTravelCost();
+
+  const townPin = `
     <button
       type="button"
-      class="map-node-town ${state.inTown ? "current" : ""}"
+      class="map-pin ${state.inTown ? 'current' : ''}"
+      style="top:${MAP_COORDS.town.top};left:${MAP_COORDS.town.left};min-width:146px;"
       data-action="travel-town"
-      ${state.inTown || state.runEnded ? "disabled" : ""}
+      ${state.inTown || state.runEnded ? 'disabled' : ''}
     >
-      <div>
-        <div class="map-node-name">🏘️ Taverna / Cidade</div>
-        <div class="muted" style="font-size:11px;">Loja, Rumores e Contratos</div>
-      </div>
-      <span class="badge ${state.inTown ? "badge-treasure" : "badge-neutral"}">
-        ${state.inTown ? "VOCÊ" : `${townCost} GP`}
-      </span>
+      <span class="map-pin-name">🏘️ Taverna / Cidade</span>
+      <span class="map-pin-meta">Loja, Rumores e Contratos</span>
+      <span class="map-pin-badge">${state.inTown ? 'VOCÊ ESTÁ AQUI' : `${townCost} GP`}</span>
     </button>
   `;
 
-    const tiersHtml = tiers
-      .map((tier) => {
-        const tierLocs = locs.filter((l) => (l.tier || 1) === tier);
-        if (tierLocs.length === 0) return "";
-        return `
-      <div class="map-connector">
-        <span class="map-tier-label">Tier ${tier} • Retorno ${tier * 4} GP</span>
-      </div>
-      <div class="map-tier-row">
-        ${tierLocs
-          .map((l) => {
-            const isCurrent = !state.inTown && l.id === p.locationId;
-            const isCleared = (p.trophies || []).includes(l.id);
-            const maxDepth = MAX_DEPTH_BY_TIER[l.tier] || 1;
-            const badgeTxt = isCurrent
-              ? "VOCÊ"
-              : isCleared
-                ? "👑 Limpo"
-                : `${l.travelCost} GP`;
-            return `
-            <button
-              type="button"
-              class="map-node ${isCurrent ? "current" : ""} ${isCleared ? "cleared" : ""}"
-              data-action="travel"
-              data-id="${escapeHtml(l.id)}"
-              ${isCurrent || isCleared || state.runEnded ? "disabled" : ""}
-            >
-              <div class="map-node-top">
-                <span class="map-node-name">${escapeHtml(l.name)}</span>
-              </div>
-              <div class="map-node-sub">
-                <span>${maxDepth} ${maxDepth === 1 ? "andar" : "andares"}</span>
-                <span class="badge ${isCurrent || isCleared ? "badge-treasure" : "badge-neutral"}" style="font-size:10px;padding:2px 6px;">${badgeTxt}</span>
-              </div>
-            </button>
-          `;
-          })
-          .join("")}
-      </div>
-    `;
-      })
-      .join("");
+  const locPins = locs.map((l) => {
+    const pos = MAP_COORDS[l.id];
+    if (!pos) return '';
+    const isCurrent = !state.inTown && l.id === p.locationId;
+    const isCleared = (p.trophies || []).includes(l.id);
+    const maxDepth = MAX_DEPTH_BY_TIER[l.tier] || 1;
+    const badgeTxt = isCurrent
+      ? 'VOCÊ'
+      : (isCleared ? 'Limpo 👑' : `${l.travelCost} GP`);
 
     return `
-    <div class="card">
+      <button
+        type="button"
+        class="map-pin ${isCurrent ? 'current' : ''} ${isCleared ? 'cleared' : ''}"
+        style="top:${pos.top};left:${pos.left};"
+        data-action="travel"
+        data-id="${escapeHtml(l.id)}"
+        ${isCurrent || isCleared || state.runEnded ? 'disabled' : ''}
+      >
+        <span class="map-pin-name">${escapeHtml(l.name)}</span>
+        <span class="map-pin-meta">T${l.tier} • ${maxDepth} ${maxDepth === 1 ? 'andar' : 'andares'}</span>
+        <span class="map-pin-badge">${badgeTxt}</span>
+      </button>
+    `;
+  }).join('');
+
+  return `
+    <div class="card world-map-card">
       <h3 class="card-title">
         <span>🗺️ Mapa das Masmorras</span>
         <span class="badge badge-neutral">${(p.trophies || []).length}/8 limpos</span>
       </h3>
-      <div class="world-map">
-        ${townNodeHtml}
-        ${tiersHtml}
+      <div class="world-map-canvas">
+        <img class="world-map-img" src="./assets/world_map.webp" alt="Mapa das Masmorras" loading="lazy" />
+        ${townPin}
+        ${locPins}
       </div>
     </div>
   `;
-  }
+}
 
   // =========================================================================
   // RENDERIZAÇÃO — NO-SCROLL COMBAT
@@ -2701,7 +2693,7 @@
 
       ${mainAreaHtml}
 
-      ${showTravelList ? renderWorldMapHtml() : ""}
+      ${showTravelList ? renderWorldMapHtml() : ''}
     `;
   }
 
