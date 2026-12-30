@@ -873,3 +873,185 @@ textarea {
 .hof-row:last-child {
   border-bottom: none;
 }
+
+/* =========================================================================
+   NO-SCROLL COMBAT LAYOUT (STICKY HUD + DICE + COMPACT ENEMY CARD)
+   ========================================================================= */
+.hud-sticky-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(18, 18, 22, 0.96);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid #26262f;
+  margin: -12px -12px 10px -12px;
+  padding: 8px 12px 6px 12px;
+}
+
+.hud-stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.hud-mini-bars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.hud-mini-bar {
+  height: 4px;
+  background: #26262f;
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.hud-mini-fill {
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+.dice-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 5px 8px;
+  background: #1c1c22;
+  border: 1px solid #26262f;
+  border-radius: 8px;
+}
+
+.dice-box-sm {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+  border: 2px solid #f59e0b;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: #f59e0b;
+  background: #121216;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dice-box-sm.rolling {
+  animation: diePulse 0.35s ease;
+}
+
+@keyframes diePulse {
+  0% { transform: scale(1); box-shadow: 0 0 0 rgba(245, 158, 11, 0); }
+  45% { transform: scale(1.18); box-shadow: 0 0 12px rgba(245, 158, 11, 0.55); }
+  100% { transform: scale(1); box-shadow: 0 0 0 rgba(245, 158, 11, 0); }
+}
+
+.dice-text {
+  font-size: 0.78rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #e4e4e7;
+}
+
+.enemy-art-wrap {
+  position: relative;
+  width: 100%;
+  height: 31dvh;
+  max-height: 260px;
+  min-height: 165px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #121216;
+  margin-bottom: 10px;
+}
+
+.encounter-card.is-boss .enemy-art-wrap {
+  height: 35dvh;
+  border: 2px solid #f59e0b;
+}
+
+.enemy-art-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 15%;
+}
+
+.lore-toggle-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 5;
+  background: rgba(18, 18, 22, 0.78);
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  border-radius: 99px;
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+
+.lore-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: rgba(18, 18, 22, 0.9);
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: #f4f4f5;
+}
+
+.enemy-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.enemy-hp-bar {
+  height: 8px;
+  background: #26262f;
+  border-radius: 99px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.enemy-hp-fill {
+  height: 100%;
+  background: #ef4444;
+  transition: width 0.25s ease;
+}
+
+.enemy-chips-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.enemy-chips-3 .enemy-chip {
+  font-size: 0.72rem;
+  padding: 5px 6px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.combat-actions .btn {
+  min-height: 48px;
+}
