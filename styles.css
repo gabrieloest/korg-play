@@ -800,19 +800,22 @@ textarea {
 /* Card Art (Heróis e Monstros) */
 .card-art-wrap {
   width: 100%;
-  aspect-ratio: 4 / 3;
+  max-height: 360px;
   border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--bg);
   border: 1px solid var(--border);
   margin: 8px 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .card-art {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center top;
+  height: auto;
+  max-height: 360px;
+  object-fit: contain;
   display: block;
 }
 
