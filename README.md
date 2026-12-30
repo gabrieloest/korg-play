@@ -1,44 +1,66 @@
-# Korg Play
+# ⚔️ Korg Play — Masmorra de Bolso
 
-RPG solo interativo **mobile-first**, **offline-first** e **privacy-first** (PWA), inspirado no loop de *Korg (Dungeon Havoc)*. Jogue uma partida completa direto no navegador do celular sem precisar de internet, conta ou build.
+Um RPG solo de fantasia sombria em formato **PWA (Progressive Web App)**, projetado com foco em **Mobile-First**, estética minimalista em tons carvão (`#121216`, `#1c1c22`) com destaques em âmbar dourado (`#f59e0b`), **100% offline** e jogável com uma mão só.
 
-- **URL de produção (GitHub Pages):** https://gabrieloest.github.io/korg-play/
-- **Repositório:** https://github.com/gabrieloest/korg-play
+---
 
-## Aviso sobre o Pacote de Regras Embutido
+## ✨ Principais Recursos
 
-O Korg Play inclui um **ruleset aberto e compatível** (8 locais exploráveis, 48 encontros variados e 14 itens na loja) para que qualquer pessoa possa jogar imediatamente mesmo sem possuir as cartas físicas originais. Na aba **Dados**, você pode editar, exportar ou importar seu próprio pacote de locais e encontros em JSON.
+### 🎲 Loop de Jogo & Combate
+- **Combate em 2 etapas:** rolagem de acerto (`1d6 + bônus`) seguida de rolagem de dano (`1d6 + bônus da arma`), com **Críticos (6 natural)** e **Falhas Críticas (1 natural)**.
+- **Exploração por Profundidade & Chefes:** 8 masmorras divididas em 4 Tiers, cada uma com profundidade progressiva e um **Chefe exclusivo** que desperta na profundidade máxima após atingir a cota de abates.
+- **Anti-repetição:** encontros alternados automaticamente para evitar repetições seguidas.
+- **PRNG Determinístico por Seed:** cada partida gera uma `Seed` (ex.: `KORG-9655`), permitindo compartilhar e reproduzir a mesma jornada.
 
-## Regras Resumidas do Loop Jogável
+### 🏘️ Taverna, Economia & Progressão
+- **Taverna / Cidade:** ponto seguro com **Loja** (armas, armaduras, poções, tochas, salvo-conduto e relíquias), **Rumor da Masmorra** (pistas reais que afetam o próximo encontro) e **Quadro de Contratos (Bounties)**.
+- **Custo de Retorno:** voltar à Taverna custa `Tier × 4 GP`.
+- **Níveis & Perks:** ganho de XP em combates, armadilhas e eventos de rolagem, com escolha de melhorias permanentes ao subir de nível.
+- **Aposentadoria:** ao atingir a meta de ouro (`GP`), o herói pode se aposentar e ficar registrado permanentemente.
 
-1. **Explorar (1d6):** role o dado no local atual para sortear um encontro (monstro, armadilha, tesouro, evento ou santuário).
-2. **Combate turno a turno:** role `1d6 + maior bônus de arma` contra o valor-alvo do inimigo (sem empilhamento de armas ou armaduras).
-3. **Armadura & Itens:** a maior armadura equipada reduz o dano sofrido; consumíveis e relíquias podem ser usados diretamente da mochila.
-4. **Viagem & Loja:** gaste ouro (`GP`) para comprar equipamentos, cura, bombas de fumaça ou passagens entre os 8 locais.
-5. **Aposentadoria:** ao atingir a meta de `GP`, você pode se aposentar e encerrar a run com vitória.
+### 🎨 Direção de Arte & UX Mobile-First
+- **No-Scroll Combat:** HUD compacto e fixo (`sticky`) com HP, Ouro, Bônus, Nível, mini-barras de XP/Aposentadoria e faixa do dado `1d6` sempre visíveis em telas pequenas (`375×667` a `390×844`).
+- **Cards Ilustrados Sem Corte:** 28 artes em proporção `3:4` (**4 heróis, 16 monstros e 8 chefes**) exibidas por inteiro (`object-fit: contain`) com fundo desfocado escuro e botão **`[i] Lore`** expansível.
+- **Mapa Visual Interativo:** ilustração vertical (`9:16`) em `assets/world_map.webp` com 9 pinos clicáveis (Taverna + 8 masmorras), exibindo posição atual, locais limpos (`👑`) e custos de viagem.
+- **Feedback Visual:** pulso âmbar no dado, barra visual de HP nos monstros e mini-toasts flutuantes de combate (`CRÍTICO!`, `ESQUIVOU!`, `-HP`).
 
-## Funcionalidades Principais
+### 🏆 Meta-progressão & Áudio Offline
+- **Salão dos Heróis (Hall of Fame):** histórico persistente das últimas 20 runs (aposentadorias e quedas).
+- **Conquistas (Achievements):** 6 medalhas desbloqueáveis automaticamente entre partidas.
+- **Efeitos Sonoros Retrô:** sintetizados via **Web Audio API** (zero arquivos `.mp3`, 100% offline), com botão para ligar/desligar.
 
-- **Aba Jogar:** HUD compacto (HP, GP, bônus, barra de aposentadoria), rolagem animada de `1d6`, card contextual de encontro e viagem entre locais.
-- **Aba Mochila & Loja:** inventário jogável com uso imediato de consumíveis, equipamento ativo (sem empilhamento) e mercador completo.
-- **Aba Diário:** histórico cronológico da run, estatísticas e impressão/exportação limpa em PDF (`@media print`).
-- **Aba Regras & Dados:** guia rápido, editor/importador JSON de pacotes customizados, bloqueio opcional por PIN e backup criptografado.
+### 🔒 Privacidade, Segurança & PWA
+- **100% Local & Offline:** estado salvo no `localStorage` e cache gerenciado via **Service Worker** (`korg-play-cache-v21`).
+- **PIN Local (SHA-256):** bloqueio opcional por PIN de 4 dígitos.
+- **Backup Criptografado:** exportação/importação em JSON puro ou **AES-GCM 256-bit (PBKDF2)**.
+- **Pacotes Customizáveis:** editor JSON embutido para modificar locais, encontros e itens da loja.
 
-## Arquitetura Privacy-First & Offline-First
+---
 
-- **100% local:** todo o progresso é salvo em `localStorage` com schema versionado e carregamento defensivo.
-- **Sem dependências externas:** HTML5, CSS3 e JavaScript puro (vanilla).
-- **Bloqueio por PIN opcional:** hash SHA-256 via `crypto.subtle.digest` (com fallback determinístico).
-- **Backup criptografado:** exportação e importação ponta a ponta com **PBKDF2 + AES-GCM 256-bit** via Web Crypto API (além de JSON puro).
-- **Service Worker blindado (`sw.js`):** estratégia *Network-First* com fallback offline para evitar versões presas em cache no GitHub Pages.
+## 🗺️ Locais & Chefes
 
-## Estrutura de Arquivos
+| Tier | Local | Andares | Chefe |
+| :--- | :--- | :---: | :--- |
+| **1** | Floresta Sombria | 1 | 👑 Rei Goblin |
+| **1** | Ruínas de Pedra | 1 | 👑 Capitão Esqueleto |
+| **2** | Minas Abandonadas | 2 | 👑 Rainha Aranha |
+| **2** | Pântano Negro | 2 | 👑 Hidra do Charco |
+| **3** | Cripta Esquecida | 2 | 👑 Lich Menor |
+| **3** | Torre do Mago | 2 | 👑 Arquigólem Rúnico |
+| **4** | Cidadela de Ferro | 3 | 👑 Dragão Jovem |
+| **4** | Trono do Abismo | 3 | 👑 Arquidemônio Korgar |
+
+---
+
+## 🛠️ Estrutura do Projeto
 
 ```text
 /
-├── index.html      # Estrutura semântica PWA, overlays e navegação fixa
-├── styles.css      # Tema noturno (#121216 / #f59e0b), responsivo e @media print
-├── app.js          # Engine, tabelas completas, delegação de eventos e criptografia
-├── manifest.json   # Manifesto PWA com ícones SVG inline
-├── sw.js           # Service Worker offline-first (BASE_PATH = /korg-play)
-└── README.md       # Documentação do projeto
+├── index.html          # Estrutura principal, navegação inferior e modais
+├── styles.css          # Tema dark fantasy, No-Scroll Combat e mapa interativo
+├── app.js              # Motor do jogo, PRNG, áudio Web Audio API e renderização
+├── sw.js               # Service Worker (offline-first, precache v21)
+├── manifest.json       # Configuração PWA (instalação mobile)
+└── assets/
+    ├── world_map.webp  # Mapa vertical ilustrado (9:16)
+    └── cards/          # 28 cards 3:4 (4 heróis, 16 monstros, 8 chefes)
