@@ -128,13 +128,69 @@
         bonus: 3,
         desc: "Reduz 3 de dano sofrido (não empilha).",
       },
-      { id: 'dagger', name: 'Adaga Enferrujada', type: 'weapon', cost: 16, bonus: 1, dmgBonus: 1, desc: '+1 acerto / +1 dano (vale apenas a maior arma).' },
-{ id: 'spiked_club', name: 'Clava com Pregos', type: 'weapon', cost: 22, bonus: 0, dmgBonus: 3, desc: '+0 acerto / +3 dano (bruta, mas pesada para acertar).' },
-{ id: 'silver_rapier', name: 'Rapieira de Prata', type: 'weapon', cost: 34, bonus: 3, dmgBonus: 1, desc: '+3 acerto / +1 dano (extrema precisão).' },
-{ id: 'longsword', name: 'Espada Longa', type: 'weapon', cost: 36, bonus: 2, dmgBonus: 2, desc: '+2 acerto / +2 dano (equilibrada).' },
-{ id: 'iron_mace', name: 'Maça de Ferro', type: 'weapon', cost: 48, bonus: 1, dmgBonus: 4, desc: '+1 acerto / +4 dano (ótimo impacto contra alvos resistentes).' },
-{ id: 'war_axe', name: 'Machado de Guerra', type: 'weapon', cost: 60, bonus: 2, dmgBonus: 4, desc: '+2 acerto / +4 dano (golpes devastadores).' },
-{ id: 'abyss_blade', name: 'Lâmina do Abismo', type: 'weapon', cost: 90, bonus: 3, dmgBonus: 5, desc: '+3 acerto / +5 dano (arma lendária de fim de jogo).' },
+      {
+        id: "dagger",
+        name: "Adaga Enferrujada",
+        type: "weapon",
+        cost: 16,
+        bonus: 1,
+        dmgBonus: 1,
+        desc: "+1 acerto / +1 dano (vale apenas a maior arma).",
+      },
+      {
+        id: "spiked_club",
+        name: "Clava com Pregos",
+        type: "weapon",
+        cost: 22,
+        bonus: 0,
+        dmgBonus: 3,
+        desc: "+0 acerto / +3 dano (bruta, mas pesada para acertar).",
+      },
+      {
+        id: "silver_rapier",
+        name: "Rapieira de Prata",
+        type: "weapon",
+        cost: 34,
+        bonus: 3,
+        dmgBonus: 1,
+        desc: "+3 acerto / +1 dano (extrema precisão).",
+      },
+      {
+        id: "longsword",
+        name: "Espada Longa",
+        type: "weapon",
+        cost: 36,
+        bonus: 2,
+        dmgBonus: 2,
+        desc: "+2 acerto / +2 dano (equilibrada).",
+      },
+      {
+        id: "iron_mace",
+        name: "Maça de Ferro",
+        type: "weapon",
+        cost: 48,
+        bonus: 1,
+        dmgBonus: 4,
+        desc: "+1 acerto / +4 dano (ótimo impacto contra alvos resistentes).",
+      },
+      {
+        id: "war_axe",
+        name: "Machado de Guerra",
+        type: "weapon",
+        cost: 60,
+        bonus: 2,
+        dmgBonus: 4,
+        desc: "+2 acerto / +4 dano (golpes devastadores).",
+      },
+      {
+        id: "abyss_blade",
+        name: "Lâmina do Abismo",
+        type: "weapon",
+        cost: 90,
+        bonus: 3,
+        dmgBonus: 5,
+        desc: "+3 acerto / +5 dano (arma lendária de fim de jogo).",
+      },
       {
         id: "lucky_coin",
         name: "Moeda da Sorte",
@@ -1084,7 +1140,7 @@
       return;
 
     const raw = roll1d6();
-    const wBonus = getWeaponBonus();
+    const wBonus = getWeaponDmgBonus();
     const total = raw + wBonus;
     const target = enc.target;
     state.turn += 1;
@@ -1457,7 +1513,7 @@
     if (!el) return;
     const p = state.player;
     const loc = getLocation();
-    const wBonus = getWeaponBonus();
+    const wBonus = getWeaponDmgBonus();
     const aBonus = getArmorBonus();
     const pct = Math.min(100, Math.round((p.gp / p.goalGp) * 100));
     const xpPct = Math.min(100, Math.round((p.xp / p.nextLevelXp) * 100));
