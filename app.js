@@ -609,13 +609,17 @@
         desc: "Tumbas de pedra fria guardadas por mortos-vivos antigos.",
         encounters: [
           {
-  type: 'monster',
-  title: 'Zumbi Blindado',
-  image: './assets/cards/armored_zombie.webp',
-  behavior: 'Lento, resistente e incansável.',
-  desc: 'Arrastando placas de ferro enferrujado sobre a carne em decomposição, ele avança sem sentir dor nem recuar.',
-  target: 5, hp: 7, dmg: 3, gp: 28, xp: 26
-},
+            type: "monster",
+            title: "Zumbi Blindado",
+            image: "./assets/cards/armored_zombie.webp",
+            behavior: "Lento, resistente e incansável.",
+            desc: "Arrastando placas de ferro enferrujado sobre a carne em decomposição, ele avança sem sentir dor nem recuar.",
+            target: 5,
+            hp: 7,
+            dmg: 3,
+            gp: 28,
+            xp: 26,
+          },
           {
             type: "trap",
             title: "Dardos da Parede",
@@ -632,13 +636,17 @@
             hp: 0,
           },
           {
-  type: 'monster',
-  title: 'Espectro Sombrio',
-  image: './assets/cards/shadow_wraith.webp',
-  behavior: 'Silencioso, etéreo e drenador de vida.',
-  desc: 'A temperatura despenca na cripta quando garras de fumaça emergem das sombras sob o brilho âmbar.',
-  target: 5, hp: 7, dmg: 4, gp: 34, xp: 28
-},
+            type: "monster",
+            title: "Espectro Sombrio",
+            image: "./assets/cards/shadow_wraith.webp",
+            behavior: "Silencioso, etéreo e drenador de vida.",
+            desc: "A temperatura despenca na cripta quando garras de fumaça emergem das sombras sob o brilho âmbar.",
+            target: 5,
+            hp: 7,
+            dmg: 4,
+            gp: 34,
+            xp: 28,
+          },
           {
             type: "shrine",
             title: "Estátua da Luz",
@@ -678,13 +686,17 @@
             hp: 0,
           },
           {
-  type: 'monster',
-  title: 'Gólem de Barro',
-  image: './assets/cards/clay_golem.webp',
-  behavior: 'Colossal, impiedoso e difícil de derrubar.',
-  desc: 'Um gigante de argila e runas antigas que ganha vida com um estrondo grave, esmagando tudo à frente.',
-  target: 5, hp: 8, dmg: 4, gp: 35, xp: 30
-},
+            type: "monster",
+            title: "Gólem de Barro",
+            image: "./assets/cards/clay_golem.webp",
+            behavior: "Colossal, impiedoso e difícil de derrubar.",
+            desc: "Um gigante de argila e runas antigas que ganha vida com um estrondo grave, esmagando tudo à frente.",
+            target: 5,
+            hp: 8,
+            dmg: 4,
+            gp: 35,
+            xp: 30,
+          },
           {
             type: "event",
             title: "Poço de Mana",
@@ -693,13 +705,17 @@
             gp: 0,
           },
           {
-  type: 'monster',
-  title: 'Gárgula de Pedra',
-  image: './assets/cards/stone_gargoyle.webp',
-  behavior: 'Predadora aérea de mergulho rápido.',
-  desc: 'Esculpida em pedra escura, abre as asas no alto da torre e mergulha em silêncio com garras afiadas.',
-  target: 5, hp: 8, dmg: 4, gp: 40, xp: 32
-},
+            type: "monster",
+            title: "Gárgula de Pedra",
+            image: "./assets/cards/stone_gargoyle.webp",
+            behavior: "Predadora aérea de mergulho rápido.",
+            desc: "Esculpida em pedra escura, abre as asas no alto da torre e mergulha em silêncio com garras afiadas.",
+            target: 5,
+            hp: 8,
+            dmg: 4,
+            gp: 40,
+            xp: 32,
+          },
           {
             type: "shrine",
             title: "Círculo de Cura",
@@ -717,13 +733,18 @@
         desc: "Fortaleza escura repleta de mercenários de elite.",
         encounters: [
           {
-  type: 'monster',
-  title: 'Cavaleiro Negro',
-  image: './assets/cards/black_knight.webp',
-  behavior: 'Implacável, alta defesa e golpes pesados com espada longa.',
-  desc: 'Juramento quebrado, armadura intacta. Sua lâmina não busca honra, apenas silêncio.',
-  target: 5, hp: 9, dmg: 4, gp: 42, xp: 35
-},
+            type: "monster",
+            title: "Cavaleiro Negro",
+            image: "./assets/cards/black_knight.webp",
+            behavior:
+              "Implacável, alta defesa e golpes pesados com espada longa.",
+            desc: "Juramento quebrado, armadura intacta. Sua lâmina não busca honra, apenas silêncio.",
+            target: 5,
+            hp: 9,
+            dmg: 4,
+            gp: 42,
+            xp: 35,
+          },
           {
             type: "trap",
             title: "Armadilha de Lâminas",
@@ -740,13 +761,18 @@
             hp: 0,
           },
           {
-  type: 'monster',
-  title: 'Ogros da Guarda',
-  image: './assets/cards/guard_ogres.webp',
-  behavior: 'Força bruta, alta resistência e ataques devastadores com arma de haste.',
-  desc: 'Bruteza de ferro e músculo. Não entende o que protege, mas esmaga qualquer um que tente passar pelo portão.',
-  target: 5, hp: 10, dmg: 4, gp: 48, xp: 38
-},
+            type: "monster",
+            title: "Ogros da Guarda",
+            image: "./assets/cards/guard_ogres.webp",
+            behavior:
+              "Força bruta, alta resistência e ataques devastadores com arma de haste.",
+            desc: "Bruteza de ferro e músculo. Não entende o que protege, mas esmaga qualquer um que tente passar pelo portão.",
+            target: 5,
+            hp: 10,
+            dmg: 4,
+            gp: 48,
+            xp: 38,
+          },
           {
             type: "event",
             title: "Ferreiro Cativo",
@@ -771,13 +797,18 @@
         desc: "Coração ardente da masmorra onde o maior saque aguarda.",
         encounters: [
           {
-  type: 'monster',
-  title: 'Cão Infernal',
-  image: './assets/cards/hellhound.webp',
-  behavior: 'Velocidade feroz, mordida flamejante e resistência ao fogo.',
-  desc: 'Cinza, fumaça e fome eterna. Onde suas patas tocam a pedra, o chão racha em brasa.',
-  target: 5, hp: 9, dmg: 4, gp: 45, xp: 38
-},
+            type: "monster",
+            title: "Cão Infernal",
+            image: "./assets/cards/hellhound.webp",
+            behavior:
+              "Velocidade feroz, mordida flamejante e resistência ao fogo.",
+            desc: "Cinza, fumaça e fome eterna. Onde suas patas tocam a pedra, o chão racha em brasa.",
+            target: 5,
+            hp: 9,
+            dmg: 4,
+            gp: 45,
+            xp: 38,
+          },
           {
             type: "treasure",
             title: "Pilha Dracônica",
@@ -794,13 +825,18 @@
             gp: 0,
           },
           {
-  type: 'monster',
-  title: 'Senhor do Abismo',
-  image: './assets/cards/abyss_lord.webp',
-  behavior: 'Chefe final; dano em área com fogo, armadura pesada e presença opressora.',
-  desc: 'A escuridão da masmorra obedece ao seu nome. Sua maça em brasa dita o fim da jornada — ou a sua glória.',
-  target: 6, hp: 12, dmg: 5, gp: 70, xp: 50
-},
+            type: "monster",
+            title: "Senhor do Abismo",
+            image: "./assets/cards/abyss_lord.webp",
+            behavior:
+              "Chefe final; dano em área com fogo, armadura pesada e presença opressora.",
+            desc: "A escuridão da masmorra obedece ao seu nome. Sua maça em brasa dita o fim da jornada — ou a sua glória.",
+            target: 6,
+            hp: 12,
+            dmg: 5,
+            gp: 70,
+            xp: 50,
+          },
           {
             type: "shrine",
             title: "Cálice Ancestral",
@@ -1486,17 +1522,21 @@
       }
     } else {
       const fumble = raw === 1 ? 1 : 0;
-      const fumbleTxt = fumble ? " [FALHA CRÍTICA +1 dano!]" : "";
+      const fumbleTxt = fumble ? " [FALHA CRÍTICA +1]" : "";
+      const monsterRoll = roll1d6();
+      const monsterMod = Math.max(0, (enc.dmg || 2) - 2);
+      const rawEnemyDmg = monsterRoll + monsterMod + fumble;
+
       animateDie(
-        raw,
+        monsterRoll,
         total,
-        `Falha! ${raw}+${wBonus}=${total} vs ${target}${fumbleTxt} — contra-ataque!`,
+        `Errou (${raw}+${wBonus}=${total} vs ${target})${fumbleTxt} • Monstro rolou d6(${monsterRoll})+${monsterMod}=${rawEnemyDmg}`,
       );
       addJournal(
-        `Errou ${enc.title} (${raw}+${wBonus}=${total} vs ${target})${fumbleTxt}.`,
+        `Errou ${enc.title} (${raw}+${wBonus}=${total} vs ${target})${fumbleTxt}. Inimigo contra-atacou com d6(${monsterRoll})+${monsterMod}=${rawEnemyDmg}.`,
         "danger",
       );
-      applyDamage((enc.dmg || 2) + fumble, enc.title);
+      applyDamage(rawEnemyDmg, enc.title);
     }
 
     persistState();
@@ -1858,7 +1898,7 @@
             <div class="enemy-stats">
               <span class="enemy-chip">🎯 Alvo: ${enc.target}+</span>
               <span class="enemy-chip">❤️ HP: ${enc.currentHp}/${enc.maxHp}</span>
-              <span class="enemy-chip">⚔️ Dano: ${enc.dmg}</span>
+              <span class="enemy-chip">⚔️ Dano: d6+${Math.max(0, (enc.dmg || 2) - 2)}</span>
               <span class="enemy-chip">🪙 Saque: ${enc.gp} GP</span>
             </div>
             <div class="btn-row">
