@@ -2377,63 +2377,67 @@
   }
 
   const MAP_COORDS = {
-  town:    { top: '16%', left: '50%' },
-  forest:  { top: '31%', left: '24%' },
-  ruins:   { top: '35%', left: '76%' },
-  mines:   { top: '48%', left: '24%' },
-  swamp:   { top: '51%', left: '76%' },
-  crypt:   { top: '69%', left: '24%' },
-  tower:   { top: '74%', left: '76%' },
-  citadel: { top: '89%', left: '24%' },
-  abyss:   { top: '91%', left: '76%' }
-};
+    town: { top: "16%", left: "50%" },
+    forest: { top: "31%", left: "24%" },
+    ruins: { top: "35%", left: "76%" },
+    mines: { top: "48%", left: "24%" },
+    swamp: { top: "51%", left: "76%" },
+    crypt: { top: "69%", left: "24%" },
+    tower: { top: "74%", left: "76%" },
+    citadel: { top: "89%", left: "24%" },
+    abyss: { top: "91%", left: "76%" },
+  };
 
-function renderWorldMapHtml() {
-  const locs = getRuleset().locations || DEFAULT_RULESET.locations;
-  const p = state.player;
-  const townCost = getTownTravelCost();
+  function renderWorldMapHtml() {
+    const locs = getRuleset().locations || DEFAULT_RULESET.locations;
+    const p = state.player;
+    const townCost = getTownTravelCost();
 
-  const townPin = `
+    const townPin = `
     <button
       type="button"
-      class="map-pin ${state.inTown ? 'current' : ''}"
+      class="map-pin ${state.inTown ? "current" : ""}"
       style="top:${MAP_COORDS.town.top};left:${MAP_COORDS.town.left};min-width:146px;"
       data-action="travel-town"
-      ${state.inTown || state.runEnded ? 'disabled' : ''}
+      ${state.inTown || state.runEnded ? "disabled" : ""}
     >
       <span class="map-pin-name">🏘️ Taverna / Cidade</span>
       <span class="map-pin-meta">Loja, Rumores e Contratos</span>
-      <span class="map-pin-badge">${state.inTown ? 'VOCÊ ESTÁ AQUI' : `${townCost} GP`}</span>
+      <span class="map-pin-badge">${state.inTown ? "VOCÊ ESTÁ AQUI" : `${townCost} GP`}</span>
     </button>
   `;
 
-  const locPins = locs.map((l) => {
-    const pos = MAP_COORDS[l.id];
-    if (!pos) return '';
-    const isCurrent = !state.inTown && l.id === p.locationId;
-    const isCleared = (p.trophies || []).includes(l.id);
-    const maxDepth = MAX_DEPTH_BY_TIER[l.tier] || 1;
-    const badgeTxt = isCurrent
-      ? 'VOCÊ'
-      : (isCleared ? 'Limpo 👑' : `${l.travelCost} GP`);
+    const locPins = locs
+      .map((l) => {
+        const pos = MAP_COORDS[l.id];
+        if (!pos) return "";
+        const isCurrent = !state.inTown && l.id === p.locationId;
+        const isCleared = (p.trophies || []).includes(l.id);
+        const maxDepth = MAX_DEPTH_BY_TIER[l.tier] || 1;
+        const badgeTxt = isCurrent
+          ? "VOCÊ"
+          : isCleared
+            ? "Limpo 👑"
+            : `${l.travelCost} GP`;
 
-    return `
+        return `
       <button
         type="button"
-        class="map-pin ${isCurrent ? 'current' : ''} ${isCleared ? 'cleared' : ''}"
+        class="map-pin ${isCurrent ? "current" : ""} ${isCleared ? "cleared" : ""}"
         style="top:${pos.top};left:${pos.left};"
         data-action="travel"
         data-id="${escapeHtml(l.id)}"
-        ${isCurrent || isCleared || state.runEnded ? 'disabled' : ''}
+        ${isCurrent || isCleared || state.runEnded ? "disabled" : ""}
       >
         <span class="map-pin-name">${escapeHtml(l.name)}</span>
-        <span class="map-pin-meta">T${l.tier} • ${maxDepth} ${maxDepth === 1 ? 'andar' : 'andares'}</span>
+        <span class="map-pin-meta">T${l.tier} • ${maxDepth} ${maxDepth === 1 ? "andar" : "andares"}</span>
         <span class="map-pin-badge">${badgeTxt}</span>
       </button>
     `;
-  }).join('');
+      })
+      .join("");
 
-  return `
+    return `
     <div class="card world-map-card">
       <h3 class="card-title">
         <span>🗺️ Mapa das Masmorras</span>
@@ -2446,7 +2450,7 @@ function renderWorldMapHtml() {
       </div>
     </div>
   `;
-}
+  }
 
   // =========================================================================
   // RENDERIZAÇÃO — NO-SCROLL COMBAT
@@ -2693,7 +2697,7 @@ function renderWorldMapHtml() {
 
       ${mainAreaHtml}
 
-      ${showTravelList ? renderWorldMapHtml() : ''}
+      ${showTravelList ? renderWorldMapHtml() : ""}
     `;
   }
 
@@ -2966,7 +2970,57 @@ function renderWorldMapHtml() {
   // =========================================================================
   // OVERLAYS
   // =========================================================================
+  function renderOnboardingHeroes() {
+    const grid = document.getElementById("ob-hero-grid");
+    const detail = document.getElementById("ob-hero-detail");
+    const hiddenInput = document.getElementById("ob-class");
+    if (!grid || !hiddenInput) return;
+
+    const retired = Array.isArray(state.retiredClasses)
+      ? state.retiredClasses
+      : [];
+    const entries = Object.entries(CLASSES);
+
+    // Se a classe selecionada já estiver aposentada, pula para a primeira disponível
+    if (retired.includes(hiddenInput.value)) {
+      const firstOpen = entries.find(([id]) => !retired.includes(id));
+      if (firstOpen) hiddenInput.value = firstOpen[0];
+    }
+
+    const selectedId = hiddenInput.value || "warrior";
+
+    grid.innerHTML = entries
+      .map(([id, cls]) => {
+        const isRetired = retired.includes(id);
+        const isSelected = id === selectedId && !isRetired;
+        return `
+      <button
+        type="button"
+        class="hero-card ${isSelected ? "selected" : ""} ${isRetired ? "retired" : ""}"
+        data-action="select-hero"
+        data-id="${id}"
+        ${isRetired ? "disabled" : ""}
+      >
+        <div class="hero-card-art">
+          ${isRetired ? '<span class="hero-retired-badge">👑 Aposentado</span>' : ""}
+          <img src="${escapeHtml(cls.image)}" alt="${escapeHtml(cls.name)}" loading="lazy" />
+        </div>
+        <div class="hero-card-info">
+          <div class="hero-card-name">${escapeHtml(cls.name)}</div>
+          <div class="hero-card-summary">${escapeHtml(cls.summary)}</div>
+        </div>
+      </button>
+    `;
+      })
+      .join("");
+
+    if (detail) {
+      const activeCls = CLASSES[selectedId] || CLASSES.warrior;
+      detail.innerHTML = `<strong>${escapeHtml(activeCls.name)}:</strong> ${escapeHtml(activeCls.desc)}`;
+    }
+  }
   function openOverlay(id) {
+    if (id === "onboarding-overlay") renderOnboardingHeroes();
     document.getElementById(id)?.classList.add("active");
   }
   function closeOverlay(id) {
@@ -3088,6 +3142,15 @@ function renderWorldMapHtml() {
     const action = actionEl.dataset.action;
     try {
       switch (action) {
+        case "select-hero": {
+          const hiddenInput = document.getElementById("ob-class");
+          if (hiddenInput && CLASSES[actionEl.dataset.id]) {
+            hiddenInput.value = actionEl.dataset.id;
+            playSfx("dice");
+            renderOnboardingHeroes();
+          }
+          break;
+        }
         case "explore":
           exploreLocation(false);
           break;

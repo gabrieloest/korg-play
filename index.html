@@ -89,12 +89,9 @@
         </label>
         <label class="field">
           <span>Classe</span>
-          <select id="ob-class">
-            <option value="warrior">Guerreiro (+2 HP máx., +1 ataque inicial)</option>
-            <option value="rogue">Ladino (+1 esquiva, 1 fuga grátis/local)</option>
-            <option value="cleric">Clérigo (+1 HP em santuários, +1 Poção)</option>
-            <option value="hunter">Caçador (+25% GP em saques, -2 HP máx.)</option>
-          </select>
+          <input type="hidden" id="ob-class" value="warrior" />
+          <div id="ob-hero-grid" class="hero-grid"></div>
+          <div id="ob-hero-detail" class="hero-selected-box"></div>
         </label>
         <label class="field">
           <span>Traço / Maldição (opcional)</span>
