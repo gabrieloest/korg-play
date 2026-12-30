@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#121216" />
+  <meta name="description" content="Korg Play — RPG solo interativo offline-first e privacy-first no navegador." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="KorgPlay" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+  <title>Korg Play — RPG Solo</title>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Cabeçalho -->
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">K6</span>
+        <div>
+          <h1>Korg Play</h1>
+          <p class="brand-sub" id="header-subtitle">Masmorra de Bolso • Offline</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="install-btn" class="btn btn-accent btn-sm" type="button" style="display: none;">
+          Instalar
+        </button>
+        <button class="btn btn-ghost btn-sm" type="button" data-action="lock-app" id="header-lock-btn" style="display: none;" aria-label="Bloquear aplicativo">
+          🔒
+        </button>
+      </div>
+    </header>
+
+    <!-- Caixa de Diagnóstico de Erro em Tempo de Execução -->
+    <div id="runtime-error-box" class="error-box" role="alert" style="display: none;">
+      <p class="error-title">⚠️ Ocorreu um erro inesperado</p>
+      <p id="runtime-error-msg" class="error-msg"></p>
+      <div class="error-actions">
+        <button type="button" class="btn btn-secondary btn-sm" data-action="reload-app">Recarregar</button>
+        <button type="button" class="btn btn-danger btn-sm" data-action="hard-reset">Resetar Estado Local</button>
+      </div>
+    </div>
+
+    <!-- Banner de Toast -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- Área Principal -->
+    <main class="app-main">
+      <section id="view-play" class="view active" aria-label="Jogar"></section>
+      <section id="view-gear" class="view" aria-label="Mochila e Loja"></section>
+      <section id="view-journal" class="view" aria-label="Diário da Run"></section>
+      <section id="view-rules" class="view" aria-label="Regras e Dados"></section>
+    </main>
+
+    <!-- Navegação Inferior Fixa -->
+    <nav class="bottom-nav" aria-label="Navegação principal">
+      <button type="button" class="nav-btn active" data-view="play">
+        <span class="nav-icon" aria-hidden="true">⚔️</span>
+        <span>Jogar</span>
+      </button>
+      <button type="button" class="nav-btn" data-view="gear">
+        <span class="nav-icon" aria-hidden="true">🎒</span>
+        <span>Loja</span>
+      </button>
+      <button type="button" class="nav-btn" data-view="journal">
+        <span class="nav-icon" aria-hidden="true">📜</span>
+        <span>Diário</span>
+      </button>
+      <button type="button" class="nav-btn" data-view="rules">
+        <span class="nav-icon" aria-hidden="true">⚙️</span>
+        <span>Dados</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Overlay: Onboarding Inicial -->
+  <div id="onboarding-overlay" class="overlay" aria-modal="true" role="dialog" aria-labelledby="onboarding-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="brand-badge">K6</span>
+        <h2 id="onboarding-title">Nova Expedição</h2>
+      </div>
+      <p class="muted">Configure seu aventureiro para iniciar uma partida solo 100% offline e privada.</p>
+      <form id="onboarding-form" class="form-stack">
+        <label class="field">
+          <span>Nome do Aventureiro</span>
+          <input type="text" id="ob-name" maxlength="24" placeholder="Ex.: Korg, o Errante" value="Korg" required />
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span>HP Inicial</span>
+            <input type="number" id="ob-hp" min="6" max="30" value="12" required />
+          </label>
+          <label class="field">
+            <span>Meta de Ouro (GP)</span>
+            <input type="number" id="ob-goal" min="40" max="500" step="10" value="100" required />
+          </label>
+        </div>
+        <label class="field">
+          <span>Pacote de Regras / Tabelas</span>
+          <select id="ob-ruleset">
+            <option value="standard">Padrão Completo (8 Locais, 48 Encontros)</option>
+            <option value="hardcore">Sobrevivência (Início com 10 HP, +1 dificuldade)</option>
+          </select>
+        </label>
+        <button type="submit" class="btn btn-accent btn-block">Entrar na Masmorra</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Overlay: Bloqueio por PIN -->
+  <div id="pin-overlay" class="overlay" aria-modal="true" role="dialog" aria-labelledby="pin-title">
+    <div class="modal-card modal-center">
+      <div class="pin-badge" aria-hidden="true">🔒</div>
+      <h2 id="pin-title">Korg Play Bloqueado</h2>
+      <p class="muted">Digite seu PIN de 4 dígitos para continuar.</p>
+      <div id="pin-dots" class="pin-dots" aria-live="polite">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <p id="pin-error" class="pin-error"></p>
+      <div class="pin-pad">
+        <button type="button" class="pin-key" data-action="pin-digit" data-value="1">1</button>
+        <button type="button" class="pin-key" data-action="pin-digit" data-value="2">2</button>
+        <button type="button" class="pin-key" data-action="pin-digit" data-value="3">3</button>
+        <button type="button" class="pin-key" data-action="pin-digit" data-value="4">4</button>
+        <button type="button" class="pin-key" data-action="pin-digit" data-value="5">5</button>
+        <button type="button" class="pin-key" data-action="pin-digit" data-value="6">6</button>
+        <button type="button" class="pin-key" data-action="pin-digit" data-value="7">7</button>
+        <button type="button" class="pin-key" data-action="pin-digit" data-value="8">8</button>
+        <button type="button" class="pin-key" data-action="pin-digit" data-value="9">9</button>
+        <button type="button" class="pin-key pin-key-muted" data-action="pin-clear">Limpar</button>
+        <button type="button" class="pin-key" data-action="pin-digit" data-value="0">0</button>
+        <button type="button" class="pin-key pin-key-muted" data-action="pin-back">⌫</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Overlay: Fim de Run (Aposentadoria / Derrota) -->
+  <div id="endrun-overlay" class="overlay" aria-modal="true" role="dialog" aria-labelledby="endrun-title">
+    <div class="modal-card" id="endrun-content"></div>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
