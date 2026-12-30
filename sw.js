@@ -1,5 +1,5 @@
-const CACHE_NAME = 'korg-play-cache-v10';
-const BASE_PATH = '/korg-play';
+const CACHE_NAME = "korg-play-cache-v11";
+const BASE_PATH = "/korg-play";
 
 const PRECACHE_URLS = [
   `${BASE_PATH}/`,
@@ -37,36 +37,45 @@ const PRECACHE_URLS = [
   `${BASE_PATH}/assets/cards/guard_ogres.webp`,
   `${BASE_PATH}/assets/cards/hellhound.webp`,
   `${BASE_PATH}/assets/cards/abyss_lord.webp`
+  
+  // Chefes Tier 1 e Tier 2
+  `${BASE_PATH}/assets/cards/boss_goblin_king.webp`,
+  `${BASE_PATH}/assets/cards/boss_skeleton_captain.webp`,
+  `${BASE_PATH}/assets/cards/boss_spider_queen.webp`,
+  `${BASE_PATH}/assets/cards/boss_swamp_hydra.webp`,
 ];
 
 const IGNORED_HOSTS = [
-  'firebaseio.com',
-  'firebasedatabase.app',
-  'googleapis.com'
+  "firebaseio.com",
+  "firebasedatabase.app",
+  "googleapis.com",
 ];
 
-self.addEventListener('install', (event) => {
+self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)),
   );
 });
 
-self.addEventListener('activate', (event) => {
+self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME)
+            .map((key) => caches.delete(key)),
+        ),
       )
-    ).then(() => self.clients.claim())
+      .then(() => self.clients.claim()),
   );
 });
 
-self.addEventListener('fetch', (event) => {
+self.addEventListener("fetch", (event) => {
   const { request } = event;
-  if (request.method !== 'GET') return;
+  if (request.method !== "GET") return;
 
   let url;
   try {
@@ -80,11 +89,11 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   const isLocalAsset =
-    request.mode === 'navigate' ||
-    url.pathname.endsWith('.html') ||
-    url.pathname.endsWith('.css') ||
-    url.pathname.endsWith('.js') ||
-    url.pathname.endsWith('.json') ||
+    request.mode === "navigate" ||
+    url.pathname.endsWith(".html") ||
+    url.pathname.endsWith(".css") ||
+    url.pathname.endsWith(".js") ||
+    url.pathname.endsWith(".json") ||
     url.pathname === `${BASE_PATH}` ||
     url.pathname === `${BASE_PATH}/`;
 
@@ -102,12 +111,17 @@ self.addEventListener('fetch', (event) => {
         .catch(() =>
           caches.match(request, { ignoreSearch: true }).then((cached) => {
             if (cached) return cached;
-            if (request.mode === 'navigate') {
-              return caches.match(`${BASE_PATH}/index.html`, { ignoreSearch: true });
+            if (request.mode === "navigate") {
+              return caches.match(`${BASE_PATH}/index.html`, {
+                ignoreSearch: true,
+              });
             }
-            return new Response('Offline', { status: 503, statusText: 'Offline' });
-          })
-        )
+            return new Response("Offline", {
+              status: 503,
+              statusText: "Offline",
+            });
+          }),
+        ),
     );
   }
 });

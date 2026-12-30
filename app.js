@@ -2,7 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "korg_play_state_v1";
-  const SCHEMA_VERSION = 4;
+  const SCHEMA_VERSION = 5;
 
   const CLASSES = {
     warrior: {
@@ -93,6 +93,49 @@
     },
   ];
 
+  const BOUNTY_TEMPLATES = [
+    {
+      id: "hunt_3",
+      title: "Caçador de Monstros",
+      desc: "Derrote 3 monstros em qualquer local.",
+      type: "kills",
+      target: 3,
+      rewardGp: 18,
+      rewardXp: 20,
+      rewardItem: "potion_small",
+    },
+    {
+      id: "explore_5",
+      title: "Cartógrafo da Masmorra",
+      desc: "Realize 5 explorações.",
+      type: "explores",
+      target: 5,
+      rewardGp: 20,
+      rewardXp: 15,
+      rewardItem: "amulet_ward",
+    },
+    {
+      id: "boss_1",
+      title: "Matador de Chefes",
+      desc: "Derrote 1 chefe de local.",
+      type: "bosses",
+      target: 1,
+      rewardGp: 32,
+      rewardXp: 30,
+      rewardItem: "lucky_coin",
+    },
+    {
+      id: "trap_2",
+      title: "Pés Ligeiros",
+      desc: "Desvie de 2 armadilhas.",
+      type: "traps_evaded",
+      target: 2,
+      rewardGp: 16,
+      rewardXp: 20,
+      rewardItem: "rations",
+    },
+  ];
+
   const BOSS_KILLS_BY_TIER = { 1: 3, 2: 4, 3: 5, 4: 6 };
   const DEPTH_THRESHOLD_BY_TIER = { 1: 3, 2: 4, 3: 5, 4: 5 };
 
@@ -101,6 +144,8 @@
       type: "monster",
       isBoss: true,
       title: "👑 Rei Goblin",
+      image: "./assets/cards/boss_goblin_king.webp",
+      behavior: "Comanda emboscadas e golpeia com fúria suja.",
       desc: "Um goblin gigante com coroa de latão e cimitarra enferrujada.",
       target: 4,
       hp: 8,
@@ -112,6 +157,8 @@
       type: "monster",
       isBoss: true,
       title: "👑 Capitão Esqueleto",
+      image: "./assets/cards/boss_skeleton_captain.webp",
+      behavior: "Guarda implacável de técnica militar antiga.",
       desc: "Comandante morto-vivo de elmo rachado e espada bastarda.",
       target: 4,
       hp: 9,
@@ -123,6 +170,8 @@
       type: "monster",
       isBoss: true,
       title: "👑 Rainha Aranha",
+      image: "./assets/cards/boss_spider_queen.webp",
+      behavior: "Predadora colossal entre teias e veneno.",
       desc: "Seus olhos brilham no fundo da galeria cheia de casulos.",
       target: 5,
       hp: 10,
@@ -134,6 +183,8 @@
       type: "monster",
       isBoss: true,
       title: "👑 Hidra do Charco",
+      image: "./assets/cards/boss_swamp_hydra.webp",
+      behavior: "Três cabeças que atacam em sincronia brutal.",
       desc: "Três cabeças emergem da água negra em sincronia.",
       target: 5,
       hp: 11,
@@ -145,6 +196,8 @@
       type: "monster",
       isBoss: true,
       title: "👑 Lich Menor",
+      image: "./assets/cards/boss_lesser_lich.webp",
+      behavior: "Feitiçaria sombria e aura gélida.",
       desc: "Um mago esquelético cercado por chamas frias.",
       target: 5,
       hp: 11,
@@ -156,6 +209,8 @@
       type: "monster",
       isBoss: true,
       title: "👑 Arquigólem Rúnico",
+      image: "./assets/cards/boss_runic_golem.webp",
+      behavior: "Defesa maciça e golpes sísmicos.",
       desc: "Runas âmbar pulsam em seu peito de obsidiana.",
       target: 5,
       hp: 12,
@@ -167,6 +222,8 @@
       type: "monster",
       isBoss: true,
       title: "👑 Dragão Jovem",
+      image: "./assets/cards/boss_young_dragon.webp",
+      behavior: "Sopro abrasador e escamas quase impenetráveis.",
       desc: "Escamas escuras brilham sob a fumaça da fortaleza.",
       target: 6,
       hp: 14,
@@ -178,6 +235,8 @@
       type: "monster",
       isBoss: true,
       title: "👑 Arquidemônio Korgar",
+      image: "./assets/cards/boss_korgar.webp",
+      behavior: "O senhor supremo do Abismo.",
       desc: "O verdadeiro senhor do Abismo ergue seu tridente flamejante.",
       target: 6,
       hp: 16,
@@ -188,10 +247,10 @@
   };
 
   // =========================================================================
-  // PACOTE PADRÃO EQUILIBRADO (8 LOCAIS + 48 ENCONTROS + 7 ARMAS)
+  // PACOTE PADRÃO EQUILIBRADO (8 LOCAIS + 48 ENCONTROS + EVENTOS DE ESCOLHA)
   // =========================================================================
   const DEFAULT_RULESET = {
-    name: "Padrão Equilibrado Korg Play (v4)",
+    name: "Padrão Equilibrado Korg Play (v5)",
     shop: [
       {
         id: "potion_small",
@@ -362,10 +421,23 @@
         encounters: [
           {
             type: "event",
-            title: "Trilha de Pegadas",
-            desc: "Pegadas recentes levam a uma clareira vazia. Você avança com cautela.",
-            gp: 0,
-            hp: 0,
+            title: "Acampamento Abandonado",
+            desc: "Restos de fogueira ainda soltam fumaça. Há uma mochila caída perto dos troncos.",
+            choices: [
+              {
+                label: "Vasculhar mochila (1d6 ≥ 4: +12 GP / falha: −2 HP)",
+                action: "roll",
+                target: 4,
+                successGp: 12,
+                failDmg: 2,
+              },
+              {
+                label: "Ignorar e seguir caminho",
+                action: "safe",
+                gp: 0,
+                hp: 0,
+              },
+            ],
           },
           {
             type: "treasure",
@@ -451,10 +523,23 @@
           },
           {
             type: "event",
-            title: "Epitáfio Antigo",
-            desc: "Você decifra um aviso na parede e evita um corredor ruim.",
-            gp: 6,
-            hp: 0,
+            title: "O Baú Trancado",
+            desc: "Um baú de carvalho com fechadura pesada bloqueia a passagem lateral.",
+            choices: [
+              {
+                label: "Arrombar (1d6 ≥ 4: +20 GP / falha: −2 HP)",
+                action: "roll",
+                target: 4,
+                successGp: 20,
+                failDmg: 2,
+              },
+              {
+                label: "Pagar 5 GP em ferramenta (seguro: +14 GP)",
+                action: "pay",
+                costGp: 5,
+                gp: 14,
+              },
+            ],
           },
           {
             type: "monster",
@@ -526,9 +611,22 @@
           {
             type: "event",
             title: "Carrinho de Suprimentos",
-            desc: "Você encontra um cantil lacrado e moedas de pagamento.",
-            gp: 12,
-            hp: 2,
+            desc: "Um carrinho descarrilado guarda rações e moedas sob pedras soltas.",
+            choices: [
+              {
+                label: "Recolher tudo (+12 GP, +2 HP)",
+                action: "safe",
+                gp: 12,
+                hp: 2,
+              },
+              {
+                label: "Escavar mais fundo (1d6 ≥ 4: +26 GP / falha: −3 HP)",
+                action: "roll",
+                target: 4,
+                successGp: 26,
+                failDmg: 3,
+              },
+            ],
           },
           {
             type: "shrine",
@@ -568,10 +666,17 @@
           },
           {
             type: "event",
-            title: "Ervas Medicinais",
-            desc: "Você colhe folhas amargas que estancam cortes.",
-            hp: 3,
-            gp: 0,
+            title: "Altar Submerso",
+            desc: "Uma estátua de pedra coberta de limo brilha levemente na neblina.",
+            choices: [
+              { label: "Rezar (+4 HP)", action: "safe", hp: 4, gp: 0 },
+              {
+                label: "Saquear oferendas (+18 GP, −2 HP)",
+                action: "safe",
+                gp: 18,
+                selfDmg: 2,
+              },
+            ],
           },
           {
             type: "treasure",
@@ -656,10 +761,22 @@
           },
           {
             type: "event",
-            title: "Grimório Rasgado",
-            desc: "Você separa páginas intactas de alto valor.",
-            gp: 15,
-            hp: 0,
+            title: "Grimório Selado",
+            desc: "Um livro acorrentado pulsa com energia antiga sobre um pedestal.",
+            choices: [
+              {
+                label: "Arrancar páginas de valor (+16 GP)",
+                action: "safe",
+                gp: 16,
+              },
+              {
+                label: "Ler encantamento (1d6 ≥ 4: +5 HP / falha: −3 HP)",
+                action: "roll",
+                target: 4,
+                successHp: 5,
+                failDmg: 3,
+              },
+            ],
           },
         ],
       },
@@ -700,9 +817,11 @@
           {
             type: "event",
             title: "Poço de Mana",
-            desc: "Energia azul envolve seu corpo e recupera vitalidade.",
-            hp: 5,
-            gp: 0,
+            desc: "Um líquido azulado gira lentamente no centro da sala.",
+            choices: [
+              { label: "Beber (+5 HP)", action: "safe", hp: 5 },
+              { label: "Engarrafar essência (+22 GP)", action: "safe", gp: 22 },
+            ],
           },
           {
             type: "monster",
@@ -776,9 +895,16 @@
           {
             type: "event",
             title: "Ferreiro Cativo",
-            desc: "Libertado, ele entrega moedas e conserta suas tiras.",
-            gp: 20,
-            hp: 3,
+            desc: "Um velho ferreiro está preso atrás das grades.",
+            choices: [
+              {
+                label: "Libertar (+20 GP, +3 HP)",
+                action: "safe",
+                gp: 20,
+                hp: 3,
+              },
+              { label: "Exigir o cofre (+35 GP)", action: "safe", gp: 35 },
+            ],
           },
           {
             type: "shrine",
@@ -847,9 +973,11 @@
           {
             type: "event",
             title: "Portal de Saída",
-            desc: "Você encontra um atalho repleto de oferendas deixadas.",
-            gp: 30,
-            hp: 0,
+            desc: "Uma fenda brilhante leva à superfície cercada de oferendas.",
+            choices: [
+              { label: "Recolher oferendas (+30 GP)", action: "safe", gp: 30 },
+              { label: "Absorver energia (+6 HP)", action: "safe", hp: 6 },
+            ],
           },
         ],
       },
@@ -857,9 +985,43 @@
   };
 
   // =========================================================================
+  // PRNG DETERMINÍSTICO POR SEED (MULBERRY32)
+  // =========================================================================
+  function hashSeedString(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function generateRandomSeed() {
+    return `KORG-${Math.floor(1000 + Math.random() * 9000)}`;
+  }
+
+  function nextSeededRandom() {
+    if (typeof state.seedCursor !== "number") {
+      state.seedCursor = hashSeedString(state.seed || "KORG-0000");
+    }
+    state.seedCursor = (state.seedCursor + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(
+      state.seedCursor ^ (state.seedCursor >>> 15),
+      1 | state.seedCursor,
+    );
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  function roll1d6() {
+    return Math.floor(nextSeededRandom() * 6) + 1;
+  }
+
+  // =========================================================================
   // ESTADO DEFENSIVO & VERSIONADO
   // =========================================================================
   function createDefaultState() {
+    const initialSeed = generateRandomSeed();
     return {
       schemaVersion: SCHEMA_VERSION,
       onboarded: false,
@@ -867,6 +1029,9 @@
       gearTab: "inventory",
       rulesetMode: "standard",
       customRuleset: null,
+      seed: initialSeed,
+      seedCursor: hashSeedString(initialSeed),
+      activeBounty: null, // { id, title, desc, type, target, progress, rewardGp, rewardXp, rewardItem }
       player: {
         name: "Korg",
         classId: "warrior",
@@ -896,16 +1061,9 @@
       },
       pendingLevelUps: 0,
       inventory: [{ id: "potion_small", qty: 1 }],
-      equipment: {
-        weaponId: null,
-        armorId: null,
-      },
+      equipment: { weaponId: null, armorId: null },
       encounter: null,
-      lastRoll: {
-        value: null,
-        total: null,
-        detail: "Pronto para rolar 1d6",
-      },
+      lastRoll: { value: null, total: null, detail: "Pronto para rolar 1d6" },
       turn: 1,
       stats: {
         enemiesDefeated: 0,
@@ -917,9 +1075,7 @@
       },
       journal: [],
       runEnded: null,
-      security: {
-        pinHash: null,
-      },
+      security: { pinHash: null },
     };
   }
 
@@ -938,11 +1094,9 @@
       !Array.isArray(target)
     ) {
       for (const key of Object.keys(target)) {
-        if (key in defaults) {
+        if (key in defaults)
           out[key] = mergeDefaults(target[key], defaults[key]);
-        } else {
-          out[key] = target[key];
-        }
+        else out[key] = target[key];
       }
     }
     return out;
@@ -973,62 +1127,55 @@
   }
 
   // =========================================================================
-  // HELPERS DE REGRAS, DADOS, XP & LOJA
+  // HELPERS DE REGRAS, DADOS, XP, BOUNTIES & LOJA
   // =========================================================================
   function getRuleset() {
     return state.customRuleset || DEFAULT_RULESET;
   }
-
   function getLocation(id = state.player.locationId) {
     const locs = getRuleset().locations || DEFAULT_RULESET.locations;
     return locs.find((l) => l.id === id) || locs[0];
   }
-
   function getShopItem(id) {
     const shop = getRuleset().shop || DEFAULT_RULESET.shop;
     return shop.find((i) => i.id === id) || null;
   }
-
   function getItemCost(item) {
     const disc = Math.min(30, state.player.shopDiscountPct || 0);
     return Math.max(1, Math.round(item.cost * (1 - disc / 100)));
   }
-
   function getWeaponBonus() {
     let equipBonus = 0;
     if (state.equipment.weaponId) {
       const item = getShopItem(state.equipment.weaponId);
       equipBonus = item ? item.bonus || 0 : 0;
     }
-    const classNatural = state.player.classId === "warrior" ? 1 : 0;
     return (
-      Math.max(equipBonus, classNatural) + (state.player.permAtkBonus || 0)
+      Math.max(equipBonus, state.player.classId === "warrior" ? 1 : 0) +
+      (state.player.permAtkBonus || 0)
     );
   }
-
   function getWeaponDmgBonus() {
     let equipDmg = 0;
     if (state.equipment.weaponId) {
       const item = getShopItem(state.equipment.weaponId);
       equipDmg = item ? (item.dmgBonus ?? item.bonus ?? 0) : 0;
     }
-    const classNatural = state.player.classId === "warrior" ? 1 : 0;
-    return Math.max(equipDmg, classNatural) + (state.player.permAtkBonus || 0);
+    return (
+      Math.max(equipDmg, state.player.classId === "warrior" ? 1 : 0) +
+      (state.player.permAtkBonus || 0)
+    );
   }
-
   function getArmorBonus() {
     if (!state.equipment.armorId) return 0;
     const item = getShopItem(state.equipment.armorId);
     return item ? item.bonus || 0 : 0;
   }
-
   function getDodgeBonus() {
-    const classDodge = state.player.classId === "rogue" ? 1 : 0;
-    return classDodge + (state.player.permDodgeBonus || 0);
-  }
-
-  function roll1d6() {
-    return Math.floor(Math.random() * 6) + 1;
+    return (
+      (state.player.classId === "rogue" ? 1 : 0) +
+      (state.player.permDodgeBonus || 0)
+    );
   }
 
   function addJournal(text, type = "info") {
@@ -1050,7 +1197,7 @@
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("show"), 2500);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
   }
 
   function showRuntimeError(msg) {
@@ -1090,12 +1237,9 @@
   function gainGp(amount, isTreasure = false) {
     if (amount <= 0) return 0;
     let finalAmount = amount;
-    if (state.player.classId === "hunter") {
+    if (state.player.classId === "hunter")
       finalAmount = Math.round(finalAmount * 1.25);
-    }
-    if (isTreasure && state.player.traitId === "greedy") {
-      finalAmount += 3;
-    }
+    if (isTreasure && state.player.traitId === "greedy") finalAmount += 3;
     state.player.gp += finalAmount;
     state.stats.totalGpEarned += finalAmount;
     return finalAmount;
@@ -1109,12 +1253,36 @@
       state.player.level += 1;
       state.player.nextLevelXp = state.player.level * 40;
       state.pendingLevelUps += 1;
-      addJournal(
-        `⬆️ Subiu para o Nível ${state.player.level}! Escolha uma melhoria.`,
-        "treasure",
-      );
+      addJournal(`⬆️ Subiu para o Nível ${state.player.level}!`, "treasure");
     }
     if (state.pendingLevelUps > 0) openLevelUpModal();
+  }
+
+  function progressBounty(eventType) {
+    const b = state.activeBounty;
+    if (!b || b.type !== eventType) return;
+    b.progress = (b.progress || 0) + 1;
+    if (b.progress >= b.target) {
+      const gp = gainGp(b.rewardGp, false);
+      if (b.rewardItem) addInventory(b.rewardItem, 1);
+      addJournal(
+        `📜 CONTRATO CONCLUÍDO: ${b.title}! (+${gp} GP, +${b.rewardXp} XP)`,
+        "treasure",
+      );
+      showToast(`Contrato concluído! +${gp} GP`);
+      state.activeBounty = null;
+      gainXp(b.rewardXp);
+    }
+  }
+
+  function acceptBounty(bountyId) {
+    const tpl = BOUNTY_TEMPLATES.find((b) => b.id === bountyId);
+    if (!tpl) return;
+    state.activeBounty = { ...tpl, progress: 0 };
+    addJournal(`📜 Novo contrato aceito: ${tpl.title}.`, "info");
+    showToast(`Contrato aceito: ${tpl.title}`);
+    persistState();
+    renderAll();
   }
 
   function applyDamage(rawDamage, sourceLabel) {
@@ -1302,13 +1470,13 @@
     state.player.exploreBonus = 0;
     state.turn += 1;
     state.stats.explorations += 1;
+    progressBounty("explores");
 
     const depth = state.player.depth || 0;
     const depthLoot = depth * 3;
     const depthRisk = depth >= 2 ? 1 : 0;
     const diffMod = (state.rulesetMode === "hardcore" ? 1 : 0) + depthRisk;
 
-    // Chefe por monstros derrotados no local
     if (!state.player.locKills) state.player.locKills = {};
     const killsHere = state.player.locKills[loc.id] || 0;
     const bossReq = BOSS_KILLS_BY_TIER[loc.tier] || 3;
@@ -1335,7 +1503,7 @@
       };
       animateDie(raw, total, `Chefe despertado em ${loc.name}: ${boss.title}!`);
       addJournal(
-        `👑 O chefe ${boss.title} surgiu após ${killsHere} monstros derrotados!`,
+        `👑 O chefe ${boss.title} surgiu após ${killsHere} abates!`,
         "danger",
       );
       showToast(`Chefe: ${boss.title}!`);
@@ -1403,6 +1571,70 @@
     renderAll();
   }
 
+  function resolveEventChoice(choiceIdx) {
+    const enc = state.encounter;
+    if (!enc || enc.type !== "event" || enc.resolved || !enc.choices) return;
+    const choice = enc.choices[choiceIdx];
+    if (!choice) return;
+
+    if (choice.action === "pay") {
+      if (state.player.gp < (choice.costGp || 0)) {
+        showToast(`Você precisa de ${choice.costGp} GP.`);
+        return;
+      }
+      state.player.gp -= choice.costGp;
+      const g = choice.gp ? gainGp(choice.gp, true) : 0;
+      addJournal(
+        `${enc.title}: pagou ${choice.costGp} GP e obteve ${g} GP.`,
+        "treasure",
+      );
+      showToast(`Pagou ${choice.costGp} GP • +${g} GP`);
+    } else if (choice.action === "roll") {
+      const raw = roll1d6();
+      state.turn += 1;
+      if (raw >= (choice.target || 4)) {
+        const g = choice.successGp ? gainGp(choice.successGp, true) : 0;
+        const h = choice.successHp
+          ? healPlayer(choice.successHp, enc.title)
+          : 0;
+        animateDie(
+          raw,
+          raw,
+          `Sucesso no evento! (${raw} ≥ ${choice.target || 4})`,
+        );
+        addJournal(
+          `${enc.title} (${raw}): sucesso! ${g ? `+${g} GP ` : ""}${h ? `+${h} HP` : ""}`,
+          "success",
+        );
+        showToast(`Sucesso! ${g ? `+${g} GP ` : ""}${h ? `+${h} HP` : ""}`);
+      } else {
+        animateDie(
+          raw,
+          raw,
+          `Falha no evento! (${raw} < ${choice.target || 4})`,
+        );
+        applyDamage(choice.failDmg || 2, enc.title);
+      }
+    } else {
+      if (choice.gp) {
+        const g = gainGp(choice.gp, true);
+        showToast(`+${g} GP!`);
+      }
+      if (choice.hp) {
+        const h = healPlayer(choice.hp, enc.title);
+        showToast(`+${h} HP!`);
+      }
+      if (choice.selfDmg) {
+        applyDamage(choice.selfDmg, enc.title);
+      }
+      addJournal(`${enc.title}: escolheu "${choice.label}".`, "info");
+    }
+
+    enc.resolved = true;
+    persistState();
+    renderAll();
+  }
+
   function returnToCamp() {
     if (state.player.restedInLoc) {
       showToast("Você já descansou neste local. Viaje para acampar novamente.");
@@ -1432,7 +1664,8 @@
     }
     state.player.gp -= 3;
     state.player.rumorUsedInLoc = true;
-    const pick = RUMOR_TABLE[Math.floor(Math.random() * RUMOR_TABLE.length)];
+    const pick =
+      RUMOR_TABLE[Math.floor(nextSeededRandom() * RUMOR_TABLE.length)];
     state.player.activeRumor = pick.id === "false_rumor" ? null : pick.id;
     addJournal(`🗣️ Rumor (3 GP): ${pick.text}`, "info");
     showToast(pick.text);
@@ -1497,9 +1730,11 @@
         const loot = gainGp(enc.gp || 10, false);
         const xpGain = enc.xp || 15;
         state.stats.enemiesDefeated += 1;
+        progressBounty("kills");
 
         if (enc.isBoss) {
           state.stats.bossesDefeated += 1;
+          progressBounty("bosses");
           if (!state.player.trophies.includes(state.player.locationId)) {
             state.player.trophies.push(state.player.locationId);
           }
@@ -1530,10 +1765,10 @@
       animateDie(
         monsterRoll,
         total,
-        `Errou (${raw}+${wBonus}=${total} vs ${target})${fumbleTxt} • Monstro rolou d6(${monsterRoll})+${monsterMod}=${rawEnemyDmg}`,
+        `Errou (${raw}+${wBonus}=${total} vs ${target})${fumbleTxt} • Monstro: d6(${monsterRoll})+${monsterMod}=${rawEnemyDmg}`,
       );
       addJournal(
-        `Errou ${enc.title} (${raw}+${wBonus}=${total} vs ${target})${fumbleTxt}. Inimigo contra-atacou com d6(${monsterRoll})+${monsterMod}=${rawEnemyDmg}.`,
+        `Errou ${enc.title} (${raw}+${wBonus}=${total} vs ${target})${fumbleTxt}. Contra-ataque d6(${monsterRoll})+${monsterMod}=${rawEnemyDmg}.`,
         "danger",
       );
       applyDamage(rawEnemyDmg, enc.title);
@@ -1566,6 +1801,7 @@
         "success",
       );
       showToast("Armadilha evitada! +10 XP");
+      progressBounty("traps_evaded");
       gainXp(10);
     } else {
       const fumble = raw === 1 ? 1 : 0;
@@ -1585,7 +1821,6 @@
   function resolveSimpleEncounter() {
     const enc = state.encounter;
     if (!enc || enc.resolved || state.runEnded) return;
-
     if (enc.gp && enc.gp > 0) {
       const gained = gainGp(enc.gp, enc.type === "treasure");
       showToast(`+${gained} GP coletados!`);
@@ -1597,10 +1832,6 @@
       const h = healPlayer(enc.hp + extra, enc.title);
       showToast(`+${h} HP recuperados!`);
     }
-    if ((!enc.gp || enc.gp === 0) && (!enc.hp || enc.hp === 0)) {
-      addJournal(`${enc.title}: seguiu adiante.`, "info");
-    }
-
     enc.resolved = true;
     persistState();
     renderAll();
@@ -1770,7 +2001,7 @@
     }
     state.runEnded = "retired";
     addJournal(
-      `🏆 ${state.player.name} aposentou-se no Nível ${state.player.level} com ${state.player.gp} GP!`,
+      `🏆 ${state.player.name} aposentou-se no Nível ${state.player.level} com ${state.player.gp} GP! (Seed: ${state.seed})`,
       "treasure",
     );
     persistState();
@@ -1817,6 +2048,11 @@
     state.customRuleset = prevCustom;
     state.onboarded = true;
 
+    const cleanSeed =
+      (config.seed || "").trim().toUpperCase() || generateRandomSeed();
+    state.seed = cleanSeed;
+    state.seedCursor = hashSeedString(cleanSeed);
+
     const classId = CLASSES[config.classId] ? config.classId : "warrior";
     const traitId = TRAITS[config.traitId] ? config.traitId : "none";
     let maxHp = Math.min(30, Math.max(8, Number(config.hp) || 12));
@@ -1844,7 +2080,7 @@
     }
 
     addJournal(
-      `Início da jornada de ${state.player.name} (${CLASSES[classId].name}, Traço: ${TRAITS[traitId].name}) em ${getLocation().name}.`,
+      `Início da jornada de ${state.player.name} (${CLASSES[classId].name}) • Seed: ${cleanSeed}.`,
       "info",
     );
     persistState();
@@ -1894,11 +2130,12 @@
       let actionsHtml = "";
       if (!enc.resolved) {
         if (enc.type === "monster") {
+          const mMod = Math.max(0, (enc.dmg || 2) - 2);
           actionsHtml = `
             <div class="enemy-stats">
               <span class="enemy-chip">🎯 Alvo: ${enc.target}+</span>
               <span class="enemy-chip">❤️ HP: ${enc.currentHp}/${enc.maxHp}</span>
-              <span class="enemy-chip">⚔️ Dano: d6+${Math.max(0, (enc.dmg || 2) - 2)}</span>
+              <span class="enemy-chip">⚔️ Dano: d6+${mMod}</span>
               <span class="enemy-chip">🪙 Saque: ${enc.gp} GP</span>
             </div>
             <div class="btn-row">
@@ -1911,9 +2148,23 @@
           actionsHtml = `
             <div class="enemy-stats">
               <span class="enemy-chip">🎯 Esquiva: ${enc.target}+</span>
-              <span class="enemy-chip">💥 Falha: −${enc.failDmg} HP</span>
+              <span class="enemy-chip">💥 Falha: −${enc.failDmg} HP (fixo)</span>
             </div>
             <button type="button" class="btn btn-accent btn-block" data-action="resolve-trap">Testar Esquiva (1d6+${dBonus})</button>
+          `;
+        } else if (enc.type === "event" && Array.isArray(enc.choices)) {
+          actionsHtml = `
+            <div class="item-list">
+              ${enc.choices
+                .map(
+                  (c, idx) => `
+                <button type="button" class="btn btn-secondary btn-block" data-action="event-choice" data-index="${idx}">
+                  ${escapeHtml(c.label)}
+                </button>
+              `,
+                )
+                .join("")}
+            </div>
           `;
         } else {
           const btnTxt =
@@ -1962,6 +2213,31 @@
       `;
     }
 
+    const b = state.activeBounty;
+    const bountyHtml = b
+      ? `
+        <p class="muted"><strong>${escapeHtml(b.title)}:</strong> ${escapeHtml(b.desc)}</p>
+        <div class="progress-wrap">
+          <div class="progress-label"><span>Progresso</span><span>${b.progress}/${b.target}</span></div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${Math.min(100, Math.round((b.progress / b.target) * 100))}%; background:#10b981;"></div></div>
+        </div>
+      `
+      : `
+        <div class="item-list">
+          ${BOUNTY_TEMPLATES.map(
+            (tpl) => `
+            <div class="item-row">
+              <div class="item-meta">
+                <p class="item-name">${escapeHtml(tpl.title)}</p>
+                <p class="item-desc">${escapeHtml(tpl.desc)} (+${tpl.rewardGp} GP, +${tpl.rewardXp} XP)</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" data-action="accept-bounty" data-id="${tpl.id}">Aceitar</button>
+            </div>
+          `,
+          ).join("")}
+        </div>
+      `;
+
     el.innerHTML = `
       <div class="card">
         <div class="hud-grid">
@@ -1995,7 +2271,7 @@
         ${canRetire ? `<button type="button" class="btn btn-success btn-block" style="margin-top:10px" data-action="retire">🏆 Aposentar-se com ${p.gp} GP</button>` : ""}
         <div class="location-bar">
           <span>📍 <strong>${escapeHtml(loc.name)}</strong>${depth > 0 ? ` • 🔥 Prof.${depth}` : ""}${p.exploreBonus > 0 ? ` • 🔦 +${p.exploreBonus}` : ""}${p.shieldActive > 0 ? ` • 🛡️ ${p.shieldActive}` : ""}${p.luckyCoinActive ? " • 🪙 Sorte" : ""}</span>
-          <span class="badge badge-neutral">Turno ${state.turn}</span>
+          <span class="badge badge-neutral">${escapeHtml(state.seed)}</span>
         </div>
       </div>
 
@@ -2023,6 +2299,11 @@
               : "Pague 3 GP (1x por local) para conseguir uma pista real que afeta a próxima exploração."
           }
         </p>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">📜 Quadro de Contratos</h3>
+        ${bountyHtml}
       </div>
 
       <div class="card">
@@ -2140,7 +2421,7 @@
           <span>Estatísticas (${escapeHtml(state.player.name)})</span>
           <button type="button" class="btn btn-secondary btn-sm no-print" data-action="print-journal">🖨️ Imprimir / PDF</button>
         </h3>
-        <p class="muted" style="margin-bottom:8px;">Nível ${state.player.level} • ${escapeHtml(cls.name)} • Traço: ${escapeHtml(tr.name)} • Troféus: ${(state.player.trophies || []).length}/8</p>
+        <p class="muted" style="margin-bottom:8px;">Nível ${state.player.level} • ${escapeHtml(cls.name)} • Traço: ${escapeHtml(tr.name)} • Seed: <strong>${escapeHtml(state.seed)}</strong></p>
         <div class="hud-grid">
           <div class="stat-box">
             <span class="stat-label">Vitórias</span>
@@ -2155,7 +2436,7 @@
             <span class="stat-value stat-bonus">${s.bossesDefeated || 0}</span>
           </div>
         </div>
-        <p class="muted">Explorações: ${s.explorations} • Armadilhas: ${s.trapsTriggered} • Maior dado: ${s.highestRoll || "—"} • Turno: ${state.turn}</p>
+        <p class="muted">Troféus: ${(state.player.trophies || []).length}/8 • Explorações: ${s.explorations} • Turno: ${state.turn}</p>
       </div>
 
       <div class="card">
@@ -2191,12 +2472,12 @@
 
     el.innerHTML = `
       <div class="card">
-        <h3 class="card-title">Guia Rápido (v4)</h3>
+        <h3 class="card-title">Guia Rápido (v5 — Bloco 3)</h3>
         <ul class="rules-list">
-          <li><strong>Combate em 2 rolagens:</strong> <code>1d6 + acerto</code> vs alvo do inimigo; se acertar, role <code>1d6 + dano</code>.</li>
-          <li><strong>Crítico & Falha Crítica:</strong> <strong>6 natural</strong> no ataque acerta e causa +2 dano; <strong>1 natural</strong> erra e sofre +1 dano no contra-ataque.</li>
-          <li><strong>Profundidade & Acampamento:</strong> após atingir o marco de explorações do local, você pode descer para o próximo andar (+3 GP nos saques, +1 risco em Prof. 2+). Acampar cura +1 HP e zera o risco (1x por local).</li>
-          <li><strong>Chefões:</strong> surgem após derrotar a cota de monstros da área (Tier 1: 3 • Tier 2: 4 • Tier 3: 5 • Tier 4: 6).</li>
+          <li><strong>Seed:</strong> compartilhe o código <code>${escapeHtml(state.seed)}</code> com amigos para jogar a mesma masmorra.</li>
+          <li><strong>Combate:</strong> você rola <code>1d6 + acerto</code> e <code>1d6 + dano</code>; se errar, o monstro contra-ataca com <code>1d6 + bônus</code>.</li>
+          <li><strong>Armadilhas:</strong> causam dano fixo em caso de falha.</li>
+          <li><strong>Contratos:</strong> aceite 1 missão no quadro da aba Jogar para ganhar bônus de GP, XP e itens.</li>
         </ul>
       </div>
 
@@ -2265,10 +2546,9 @@
     });
 
     const lockBtn = document.getElementById("header-lock-btn");
-    if (lockBtn) {
+    if (lockBtn)
       lockBtn.style.display =
         state.security && state.security.pinHash ? "inline-flex" : "none";
-    }
   }
 
   function escapeHtml(str) {
@@ -2284,13 +2564,10 @@
   // OVERLAYS
   // =========================================================================
   function openOverlay(id) {
-    const el = document.getElementById(id);
-    if (el) el.classList.add("active");
+    document.getElementById(id)?.classList.add("active");
   }
-
   function closeOverlay(id) {
-    const el = document.getElementById(id);
-    if (el) el.classList.remove("active");
+    document.getElementById(id)?.classList.remove("active");
   }
 
   function openLevelUpModal() {
@@ -2330,10 +2607,11 @@
         <p class="muted">
           ${
             isWin
-              ? `${escapeHtml(state.player.name)} sobreviveu às masmorras e se aposentou no Nível ${state.player.level} com ${state.player.gp} GP!`
+              ? `${escapeHtml(state.player.name)} sobreviveu e se aposentou no Nível ${state.player.level} com ${state.player.gp} GP!`
               : `${escapeHtml(state.player.name)} caiu em ${escapeHtml(getLocation().name)} no turno ${state.turn}.`
           }
         </p>
+        <p class="muted">Seed: <strong>${escapeHtml(state.seed)}</strong></p>
         <div class="hud-grid" style="width:100%">
           <div class="stat-box"><span class="stat-label">Nível</span><span class="stat-value">${state.player.level}</span></div>
           <div class="stat-box"><span class="stat-label">GP Total</span><span class="stat-value stat-gp">${state.stats.totalGpEarned}</span></div>
@@ -2347,10 +2625,11 @@
   }
 
   function updatePinDots() {
-    const dots = document.querySelectorAll("#pin-dots span");
-    dots.forEach((d, idx) =>
-      d.classList.toggle("filled", idx < pinBuffer.length),
-    );
+    document
+      .querySelectorAll("#pin-dots span")
+      .forEach((d, idx) =>
+        d.classList.toggle("filled", idx < pinBuffer.length),
+      );
   }
 
   async function submitPinDigit(digit) {
@@ -2417,6 +2696,12 @@
           break;
         case "rumor":
           buyRumor();
+          break;
+        case "accept-bounty":
+          acceptBounty(actionEl.dataset.id);
+          break;
+        case "event-choice":
+          resolveEventChoice(Number(actionEl.dataset.index));
           break;
         case "attack":
           attackMonster();
@@ -2600,6 +2885,7 @@
         traitId: document.getElementById("ob-trait")?.value,
         hp: document.getElementById("ob-hp")?.value,
         goal: document.getElementById("ob-goal")?.value,
+        seed: document.getElementById("ob-seed")?.value,
         mode: document.getElementById("ob-ruleset")?.value,
       });
     });
@@ -2645,11 +2931,7 @@
   // INICIALIZAÇÃO
   // =========================================================================
   renderAll();
-  if (appLocked) {
-    openOverlay("pin-overlay");
-  } else if (!state.onboarded) {
-    openOverlay("onboarding-overlay");
-  } else if (state.pendingLevelUps > 0) {
-    openLevelUpModal();
-  }
+  if (appLocked) openOverlay("pin-overlay");
+  else if (!state.onboarded) openOverlay("onboarding-overlay");
+  else if (state.pendingLevelUps > 0) openLevelUpModal();
 })();
