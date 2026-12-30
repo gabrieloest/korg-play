@@ -1154,22 +1154,26 @@
     }
 
     if (hit) {
+      const dmgRoll = roll1d6();
       const wDmg = getWeaponDmgBonus();
-      let dmg = Math.max(2, raw) + wDmg;
+      let dmg = dmgRoll + wDmg;
       let critTxt = "";
+
       if (raw === 6 && state.player.traitId === "scarred") {
         dmg += 2;
         critTxt = " [Cicatriz +2!]";
       }
+
       enc.currentHp = Math.max(0, enc.currentHp - dmg);
       const coinTxt = usedCoin ? " [Moeda da Sorte!]" : "";
+
       animateDie(
-        raw,
+        dmgRoll,
         total,
-        `Acerto! ${raw}+${wBonus}=${total} vs ${target}${coinTxt}${critTxt} • Dano: ${Math.max(2, raw)}+${wDmg}=${dmg}`,
+        `Acerto: ${raw}+${wBonus}=${total} vs ${target}${coinTxt} • Dano: d6(${dmgRoll})+${wDmg}=${dmg}${critTxt}`,
       );
       addJournal(
-        `Ataque (${raw}+${wBonus}=${total}) em ${enc.title}: causou ${dmg} de dano (dado ${Math.max(2, raw)} + ${wDmg} arma/nível)${coinTxt}${critTxt}.`,
+        `Ataque em ${enc.title}: Acerto (${raw}+${wBonus}=${total} vs ${target}) → Dano d6(${dmgRoll})+${wDmg}=${dmg}${coinTxt}${critTxt}.`,
         "success",
       );
 
@@ -1514,6 +1518,7 @@
     const p = state.player;
     const loc = getLocation();
     const wBonus = getWeaponDmgBonus();
+    const wDmg = getWeaponDmgBonus();
     const aBonus = getArmorBonus();
     const pct = Math.min(100, Math.round((p.gp / p.goalGp) * 100));
     const xpPct = Math.min(100, Math.round((p.xp / p.nextLevelXp) * 100));
@@ -1545,7 +1550,7 @@
               <span class="enemy-chip">🪙 Saque: ${enc.gp} GP</span>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-accent" data-action="attack">Atacar (1d6+${wBonus})</button>
+              <button type="button" class="btn btn-accent" data-action="attack">Atacar (1d6+${wBonus} / d6+${wDmg})</button>
               <button type="button" class="btn btn-secondary" data-action="flee">Recuar</button>
             </div>
           `;
