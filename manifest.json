@@ -1,0 +1,27 @@
+{
+  "name": "Korg Play — RPG Solo de Bolso",
+  "short_name": "KorgPlay",
+  "description": "RPG solo interativo offline-first e privacy-first inspirado em Korg (Dungeon Havoc), com rolagem de 1d6, exploração, combate, loja e diário da run.",
+  "start_url": "/korg-play/",
+  "scope": "/korg-play/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#121216",
+  "theme_color": "#121216",
+  "lang": "pt-BR",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%23121216'/%3E%3Crect x='14' y='14' width='164' height='164' rx='26' fill='%231c1c22' stroke='%23f59e0b' stroke-width='6'/%3E%3Crect x='54' y='54' width='84' height='84' rx='18' fill='%2326262f' stroke='%23f59e0b' stroke-width='5'/%3E%3Ccircle cx='78' cy='78' r='7' fill='%23f59e0b'/%3E%3Ccircle cx='114' cy='78' r='7' fill='%23f59e0b'/%3E%3Ccircle cx='96' cy='96' r='7' fill='%23f59e0b'/%3E%3Ccircle cx='78' cy='114' r='7' fill='%23f59e0b'/%3E%3Ccircle cx='114' cy='114' r='7' fill='%23f59e0b'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%23121216'/%3E%3Crect x='36' y='36' width='440' height='440' rx='68' fill='%231c1c22' stroke='%23f59e0b' stroke-width='14'/%3E%3Crect x='144' y='144' width='224' height='224' rx='44' fill='%2326262f' stroke='%23f59e0b' stroke-width='12'/%3E%3Ccircle cx='206' cy='206' r='19' fill='%23f59e0b'/%3E%3Ccircle cx='306' cy='206' r='19' fill='%23f59e0b'/%3E%3Ccircle cx='256' cy='256' r='19' fill='%23f59e0b'/%3E%3Ccircle cx='206' cy='306' r='19' fill='%23f59e0b'/%3E%3Ccircle cx='306' cy='306' r='19' fill='%23f59e0b'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
