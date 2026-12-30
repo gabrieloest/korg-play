@@ -2,7 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "korg_play_state_v1";
-  const SCHEMA_VERSION = 5;
+  const SCHEMA_VERSION = 6;
 
   const CLASSES = {
     warrior: {
@@ -138,6 +138,7 @@
 
   const BOSS_KILLS_BY_TIER = { 1: 3, 2: 4, 3: 5, 4: 6 };
   const DEPTH_THRESHOLD_BY_TIER = { 1: 3, 2: 4, 3: 5, 4: 5 };
+  const MAX_DEPTH_BY_TIER = { 1: 1, 2: 2, 3: 2, 4: 3 };
 
   const LOCATION_BOSSES = {
     forest: {
@@ -250,7 +251,7 @@
   // PACOTE PADRÃO EQUILIBRADO (8 LOCAIS + 48 ENCONTROS + EVENTOS DE ESCOLHA)
   // =========================================================================
   const DEFAULT_RULESET = {
-    name: "Padrão Equilibrado Korg Play (v5)",
+    name: "Padrão Equilibrado Korg Play (v6)",
     shop: [
       {
         id: "potion_small",
@@ -1031,14 +1032,17 @@
       customRuleset: null,
       seed: initialSeed,
       seedCursor: hashSeedString(initialSeed),
-      activeBounty: null, // { id, title, desc, type, target, progress, rewardGp, rewardXp, rewardItem }
+      inTown: false,
+      retiredClasses: [],
+      lastEncounterTitle: null,
+      activeBounty: null,
       player: {
         name: "Korg",
         classId: "warrior",
         traitId: "none",
         level: 1,
         xp: 0,
-        nextLevelXp: 40,
+        nextLevelXp: 60,
         permAtkBonus: 0,
         permDodgeBonus: 0,
         shopDiscountPct: 0,
@@ -1046,7 +1050,7 @@
         hp: 12,
         maxHp: 12,
         gp: 20,
-        goalGp: 100,
+        goalGp: 200,
         locationId: "forest",
         depth: 0,
         depthProgress: 0,
@@ -1127,7 +1131,7 @@
   }
 
   // =========================================================================
-  // HELPERS DE REGRAS, DADOS, XP, BOUNTIES & LOJA
+  // HELPERS DE REGRAS, DADOS, XP, BOUNTIES, TAVERNA & LOJA
   // =========================================================================
   function getRuleset() {
     return state.customRuleset || DEFAULT_RULESET;
@@ -1135,6 +1139,10 @@
   function getLocation(id = state.player.locationId) {
     const locs = getRuleset().locations || DEFAULT_RULESET.locations;
     return locs.find((l) => l.id === id) || locs[0];
+  }
+  function getTownTravelCost() {
+    const loc = getLocation();
+    return (loc.tier || 1) * 4;
   }
   function getShopItem(id) {
     const shop = getRuleset().shop || DEFAULT_RULESET.shop;
@@ -1251,7 +1259,7 @@
     while (state.player.xp >= state.player.nextLevelXp) {
       state.player.xp -= state.player.nextLevelXp;
       state.player.level += 1;
-      state.player.nextLevelXp = state.player.level * 40;
+      state.player.nextLevelXp = state.player.level * 60;
       state.pendingLevelUps += 1;
       addJournal(`⬆️ Subiu para o Nível ${state.player.level}!`, "treasure");
     }
@@ -1276,6 +1284,10 @@
   }
 
   function acceptBounty(bountyId) {
+    if (!state.inTown) {
+      showToast("Volte à Taverna para aceitar contratos.");
+      return;
+    }
     const tpl = BOUNTY_TEMPLATES.find((b) => b.id === bountyId);
     if (!tpl) return;
     state.activeBounty = { ...tpl, progress: 0 };
@@ -1447,13 +1459,44 @@
   // =========================================================================
   // AÇÕES DO JOGO
   // =========================================================================
+  function travelToTown() {
+    if (state.inTown || state.runEnded) return;
+    const cost = getTownTravelCost();
+    if (state.player.gp < cost) {
+      showToast(`Você precisa de ${cost} GP para voltar à Taverna.`);
+      return;
+    }
+    state.player.gp -= cost;
+    state.inTown = true;
+    state.encounter = null;
+    state.player.depthProgress = 0;
+    addJournal(`🏘️ Retornou à Taverna/Cidade (${cost} GP de viagem).`, "info");
+    showToast(`Chegou à Taverna! (-${cost} GP)`);
+    persistState();
+    renderAll();
+  }
+
   function exploreLocation(isPushDeeper = false) {
     if (state.runEnded || (state.encounter && !state.encounter.resolved))
       return;
+    if (state.inTown) {
+      showToast("Você está na Taverna. Viaje para um local para explorar.");
+      return;
+    }
     const loc = getLocation();
+    if ((state.player.trophies || []).includes(loc.id)) {
+      showToast("Local limpo! Viaje para outro local ou aposente-se.");
+      return;
+    }
+
     const depthThreshold = DEPTH_THRESHOLD_BY_TIER[loc.tier] || 3;
+    const maxDepth = MAX_DEPTH_BY_TIER[loc.tier] || 1;
 
     if (isPushDeeper) {
+      if ((state.player.depth || 0) >= maxDepth) {
+        showToast("Você já está na profundidade máxima deste local!");
+        return;
+      }
       if ((state.player.depthProgress || 0) < depthThreshold) {
         showToast(`Explore ${depthThreshold}x neste andar antes de descer!`);
         return;
@@ -1483,7 +1526,8 @@
     const boss = LOCATION_BOSSES[loc.id];
     const hasTrophy = (state.player.trophies || []).includes(loc.id);
 
-    if (boss && !hasTrophy && killsHere >= bossReq) {
+    // Chefe só desperta na profundidade máxima e após a cota de abates
+    if (boss && !hasTrophy && depth >= maxDepth && killsHere >= bossReq) {
       const startHp =
         state.player.activeRumor === "wounded_foe"
           ? Math.max(2, boss.hp - 2)
@@ -1501,20 +1545,28 @@
         maxHp: boss.hp,
         resolved: false,
       };
-      animateDie(raw, total, `Chefe despertado em ${loc.name}: ${boss.title}!`);
+      animateDie(
+        raw,
+        total,
+        `Chefe despertado em ${loc.name} (Prof. ${depth}): ${boss.title}!`,
+      );
       addJournal(
-        `👑 O chefe ${boss.title} surgiu após ${killsHere} abates!`,
+        `👑 O chefe ${boss.title} surgiu na profundidade máxima (${depth}) após ${killsHere} abates!`,
         "danger",
       );
       showToast(`Chefe: ${boss.title}!`);
-      gainXp(8);
       persistState();
       renderAll();
       return;
     }
 
-    const encIndex = (total - 1) % loc.encounters.length;
+    // Anti-repetição ("Efeito 5")
+    let encIndex = (total - 1) % loc.encounters.length;
+    if (state.lastEncounterTitle === loc.encounters[encIndex].title) {
+      encIndex = (encIndex + 1) % loc.encounters.length;
+    }
     const template = loc.encounters[encIndex];
+    state.lastEncounterTitle = template.title;
 
     state.encounter = {
       ...template,
@@ -1565,7 +1617,6 @@
       `Exploração${depthTxt} (${raw}${bonusTxt}) em ${loc.name}: encontrou ${template.title}.`,
       template.type,
     );
-    gainXp(5);
 
     persistState();
     renderAll();
@@ -1603,10 +1654,13 @@
           `Sucesso no evento! (${raw} ≥ ${choice.target || 4})`,
         );
         addJournal(
-          `${enc.title} (${raw}): sucesso! ${g ? `+${g} GP ` : ""}${h ? `+${h} HP` : ""}`,
+          `${enc.title} (${raw}): sucesso! ${g ? `+${g} GP ` : ""}${h ? `+${h} HP ` : ""}+10 XP.`,
           "success",
         );
-        showToast(`Sucesso! ${g ? `+${g} GP ` : ""}${h ? `+${h} HP` : ""}`);
+        showToast(
+          `Sucesso! ${g ? `+${g} GP ` : ""}${h ? `+${h} HP ` : ""}+10 XP`,
+        );
+        gainXp(10);
       } else {
         animateDie(
           raw,
@@ -1641,21 +1695,21 @@
       return;
     }
     state.player.restedInLoc = true;
-    state.player.depth = 0;
-    state.player.depthProgress = 0;
     state.encounter = null;
     const h = healPlayer(1, "acampamento");
-    addJournal("Acampou neste local: +1 HP e profundidade zerada.", "info");
-    showToast(
-      h > 0 ? `Acampou: +${h} HP e risco zerado!` : "Acampou: risco zerado!",
-    );
+    addJournal("Acampou neste local: +1 HP (profundidade mantida).", "info");
+    showToast(h > 0 ? `Acampou: +${h} HP!` : "Acampou!");
     persistState();
     renderAll();
   }
 
   function buyRumor() {
+    if (!state.inTown) {
+      showToast("Volte à Taverna para ouvir rumores.");
+      return;
+    }
     if (state.player.rumorUsedInLoc) {
-      showToast("Você já ouviu o rumor deste local.");
+      showToast("Você já ouviu o rumor desta visita.");
       return;
     }
     if (state.player.gp < 3) {
@@ -1797,10 +1851,10 @@
           state.player.trophies.push(state.player.locationId);
         }
         addJournal(
-          `🏆 CHEFE DERROTADO: ${enc.title}! Troféu conquistado (+${loot} GP, +${xpGain} XP).`,
+          `🏆 LOCAL LIMPO! Chefe derrotado: ${enc.title} (+${loot} GP, +${xpGain} XP).`,
           "treasure",
         );
-        showToast(`Chefe derrotado! Troféu + ${loot} GP!`);
+        showToast(`Local limpo! Troféu + ${loot} GP!`);
       } else {
         if (!state.player.locKills) state.player.locKills = {};
         state.player.locKills[state.player.locationId] =
@@ -1918,6 +1972,10 @@
   }
 
   function buyItem(itemId) {
+    if (!state.inTown) {
+      showToast("A Loja só está disponível na Taverna!");
+      return;
+    }
     const item = getShopItem(itemId);
     if (!item) return;
     const finalCost = getItemCost(item);
@@ -2004,7 +2062,12 @@
 
   function travelTo(locId) {
     const dest = getLocation(locId);
-    if (!dest || dest.id === state.player.locationId) return;
+    if (!dest) return;
+    if (!state.inTown && dest.id === state.player.locationId) return;
+    if ((state.player.trophies || []).includes(dest.id)) {
+      showToast("Este local já foi limpo! Escolha outro destino.");
+      return;
+    }
 
     const hasPass = state.inventory.some(
       (i) => i.id === "travel_pass" && i.qty > 0,
@@ -2022,12 +2085,13 @@
       return;
     }
 
+    state.inTown = false;
+    state.lastEncounterTitle = null;
     state.player.locationId = dest.id;
     state.player.depth = 0;
     state.player.depthProgress = 0;
     state.player.restedInLoc = false;
     state.player.rumorUsedInLoc = false;
-    state.player.activeRumor = null;
     state.player.freeEscapeUsedInLoc = false;
     state.encounter = null;
     persistState();
@@ -2040,8 +2104,12 @@
       return;
     }
     state.runEnded = "retired";
+    if (!Array.isArray(state.retiredClasses)) state.retiredClasses = [];
+    if (!state.retiredClasses.includes(state.player.classId)) {
+      state.retiredClasses.push(state.player.classId);
+    }
     addJournal(
-      `🏆 ${state.player.name} aposentou-se no Nível ${state.player.level} com ${state.player.gp} GP! (Seed: ${state.seed})`,
+      `🏆 ${state.player.name} (${CLASSES[state.player.classId].name}) aposentou-se no Nível ${state.player.level} com ${state.player.gp} GP!`,
       "treasure",
     );
     persistState();
@@ -2081,11 +2149,23 @@
   }
 
   function startNewRun(config = {}) {
+    const classId = CLASSES[config.classId] ? config.classId : "warrior";
+    const prevRetired = Array.isArray(state.retiredClasses)
+      ? [...state.retiredClasses]
+      : [];
+    if (prevRetired.includes(classId)) {
+      showToast(
+        `${CLASSES[classId].name} já se aposentou! Escolha outra classe.`,
+      );
+      return;
+    }
+
     const prevPin = state.security.pinHash;
     const prevCustom = state.customRuleset;
     state = createDefaultState();
     state.security.pinHash = prevPin;
     state.customRuleset = prevCustom;
+    state.retiredClasses = prevRetired;
     state.onboarded = true;
 
     const cleanSeed =
@@ -2093,7 +2173,6 @@
     state.seed = cleanSeed;
     state.seedCursor = hashSeedString(cleanSeed);
 
-    const classId = CLASSES[config.classId] ? config.classId : "warrior";
     const traitId = TRAITS[config.traitId] ? config.traitId : "none";
     let maxHp = Math.min(30, Math.max(8, Number(config.hp) || 12));
 
@@ -2109,7 +2188,7 @@
     state.player.hp = maxHp;
     state.player.goalGp = Math.min(
       500,
-      Math.max(40, Number(config.goal) || 100),
+      Math.max(100, Number(config.goal) || 200),
     );
     state.rulesetMode = config.mode === "hardcore" ? "hardcore" : "standard";
 
@@ -2147,16 +2226,72 @@
     const locs = getRuleset().locations || DEFAULT_RULESET.locations;
     const cls = CLASSES[p.classId] || CLASSES.warrior;
     const depth = p.depth || 0;
+    const maxDepth = MAX_DEPTH_BY_TIER[loc.tier] || 1;
     const depthThreshold = DEPTH_THRESHOLD_BY_TIER[loc.tier] || 3;
-    const canPushDeeper = (p.depthProgress || 0) >= depthThreshold;
+    const canPushDeeper =
+      depth < maxDepth && (p.depthProgress || 0) >= depthThreshold;
     const killsHere = (p.locKills && p.locKills[loc.id]) || 0;
     const bossReq = BOSS_KILLS_BY_TIER[loc.tier] || 3;
     const hasTrophy = (p.trophies || []).includes(loc.id);
+    const townCost = getTownTravelCost();
 
     const enc = state.encounter;
-    let encounterHtml = "";
+    let mainAreaHtml = "";
 
-    if (enc) {
+    if (state.inTown) {
+      const b = state.activeBounty;
+      const bountyHtml = b
+        ? `
+          <p class="muted"><strong>${escapeHtml(b.title)}:</strong> ${escapeHtml(b.desc)}</p>
+          <div class="progress-wrap">
+            <div class="progress-label"><span>Progresso</span><span>${b.progress}/${b.target}</span></div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${Math.min(100, Math.round((b.progress / b.target) * 100))}%; background:#10b981;"></div></div>
+          </div>
+        `
+        : `
+          <div class="item-list">
+            ${BOUNTY_TEMPLATES.map(
+              (tpl) => `
+              <div class="item-row">
+                <div class="item-meta">
+                  <p class="item-name">${escapeHtml(tpl.title)}</p>
+                  <p class="item-desc">${escapeHtml(tpl.desc)} (+${tpl.rewardGp} GP, +${tpl.rewardXp} XP)</p>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" data-action="accept-bounty" data-id="${tpl.id}">Aceitar</button>
+              </div>
+            `,
+            ).join("")}
+          </div>
+        `;
+
+      mainAreaHtml = `
+        <div class="card">
+          <h3 class="card-title">🏘️ Taverna / Cidade</h3>
+          <p class="muted">Aqui você pode acessar a <strong>Loja</strong> (na aba Mochila/Loja), ouvir rumores e aceitar contratos. Quando estiver pronto, escolha um destino abaixo para partir!</p>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">
+            <span>🗣️ Rumor da Masmorra</span>
+            <button type="button" class="btn btn-secondary btn-sm" data-action="rumor" ${p.rumorUsedInLoc ? "disabled" : ""}>
+              ${p.rumorUsedInLoc ? "Usado nesta visita" : "Ouvir (3 GP)"}
+            </button>
+          </h3>
+          <p class="muted">
+            ${
+              p.activeRumor
+                ? "<strong>Rumor ativo:</strong> pronto para afetar o próximo encontro compatível!"
+                : "Pague 3 GP para conseguir uma pista real que afeta a próxima exploração."
+            }
+          </p>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">📜 Quadro de Contratos</h3>
+          ${bountyHtml}
+        </div>
+      `;
+    } else if (enc) {
       const badgeLabel = enc.isBoss
         ? "Chefe"
         : {
@@ -2223,7 +2358,7 @@
         actionsHtml = `<button type="button" class="btn btn-success btn-block" data-action="dismiss-encounter">Continuar</button>`;
       }
 
-      encounterHtml = `
+      mainAreaHtml = `
         <div class="card encounter-card type-${enc.type}">
           <span class="badge badge-${enc.type}">${badgeLabel}</span>
           ${enc.image ? `<div class="card-art-wrap"><img class="card-art" src="${escapeHtml(enc.image)}" alt="${escapeHtml(enc.title)}" loading="lazy" onerror="this.parentElement.style.display='none'" /></div>` : ""}
@@ -2234,53 +2369,46 @@
         </div>
       `;
     } else {
-      encounterHtml = `
+      const bossStatusBadge = hasTrophy
+        ? '<span class="badge badge-treasure">👑 Local Limpo</span>'
+        : depth >= maxDepth
+          ? `<span class="badge badge-danger">👑 Covil do Chefe (${Math.min(killsHere, bossReq)}/${bossReq} abates)</span>`
+          : `<span class="badge badge-neutral">Prof. ${depth}/${maxDepth} • Chefe: ${Math.min(killsHere, bossReq)}/${bossReq} abates</span>`;
+
+      mainAreaHtml = `
         <div class="card">
           <p class="muted" style="margin-bottom: 10px;">
-            <strong>${escapeHtml(loc.name)}</strong> — ${escapeHtml(loc.desc)}
-            ${hasTrophy ? ' <span class="badge badge-treasure">👑 Troféu</span>' : ` <span class="badge badge-neutral">Chefe: ${Math.min(killsHere, bossReq)}/${bossReq} abates</span>`}
+            <strong>${escapeHtml(loc.name)}</strong> — ${escapeHtml(loc.desc)} ${bossStatusBadge}
           </p>
-          <button type="button" class="btn btn-accent btn-block" data-action="explore" ${state.runEnded ? "disabled" : ""}>
-            🎲 Explorar (Rolar 1d6)${depth > 0 ? ` • Prof. ${depth}` : ""}
-          </button>
+          ${
+            hasTrophy
+              ? '<p class="muted" style="margin-bottom:10px;">Este local já foi limpo! Viaje para outro local ou aposente-se.</p>'
+              : `<button type="button" class="btn btn-accent btn-block" data-action="explore" ${state.runEnded ? "disabled" : ""}>
+                🎲 Explorar (Rolar 1d6) • Prof. ${depth}/${maxDepth}
+              </button>`
+          }
           <div class="btn-row" style="margin-top:8px;">
             ${
-              canPushDeeper
-                ? `<button type="button" class="btn btn-secondary btn-sm" data-action="push-deeper">🔥 Descer (Prof. ${depth + 1})</button>`
-                : `<button type="button" class="btn btn-ghost btn-sm" disabled>Prof. +1 em ${p.depthProgress || 0}/${depthThreshold}</button>`
+              !hasTrophy && depth < maxDepth
+                ? canPushDeeper
+                  ? `<button type="button" class="btn btn-secondary btn-sm" data-action="push-deeper">🔥 Descer (Prof. ${depth + 1}/${maxDepth})</button>`
+                  : `<button type="button" class="btn btn-ghost btn-sm" disabled>Prof. +1 em ${p.depthProgress || 0}/${depthThreshold}</button>`
+                : ""
             }
-            <button type="button" class="btn btn-secondary btn-sm" data-action="camp" ${p.restedInLoc ? "disabled" : ""}>
+            <button type="button" class="btn btn-secondary btn-sm" data-action="camp" ${p.restedInLoc || hasTrophy ? "disabled" : ""}>
               ${p.restedInLoc ? "⛺ Descanso usado" : "⛺ Acampar (+1 HP)"}
             </button>
           </div>
+          <button type="button" class="btn btn-secondary btn-block btn-sm" style="margin-top:8px;" data-action="travel-town" ${state.runEnded ? "disabled" : ""}>
+            🏘️ Voltar à Taverna / Loja (${townCost} GP)
+          </button>
         </div>
       `;
     }
 
-    const b = state.activeBounty;
-    const bountyHtml = b
-      ? `
-        <p class="muted"><strong>${escapeHtml(b.title)}:</strong> ${escapeHtml(b.desc)}</p>
-        <div class="progress-wrap">
-          <div class="progress-label"><span>Progresso</span><span>${b.progress}/${b.target}</span></div>
-          <div class="progress-bar"><div class="progress-fill" style="width:${Math.min(100, Math.round((b.progress / b.target) * 100))}%; background:#10b981;"></div></div>
-        </div>
-      `
-      : `
-        <div class="item-list">
-          ${BOUNTY_TEMPLATES.map(
-            (tpl) => `
-            <div class="item-row">
-              <div class="item-meta">
-                <p class="item-name">${escapeHtml(tpl.title)}</p>
-                <p class="item-desc">${escapeHtml(tpl.desc)} (+${tpl.rewardGp} GP, +${tpl.rewardXp} XP)</p>
-              </div>
-              <button type="button" class="btn btn-secondary btn-sm" data-action="accept-bounty" data-id="${tpl.id}">Aceitar</button>
-            </div>
-          `,
-          ).join("")}
-        </div>
-      `;
+    const destinations = state.inTown
+      ? locs
+      : locs.filter((l) => l.id !== loc.id);
 
     el.innerHTML = `
       <div class="card">
@@ -2314,7 +2442,7 @@
         </div>
         ${canRetire ? `<button type="button" class="btn btn-success btn-block" style="margin-top:10px" data-action="retire">🏆 Aposentar-se com ${p.gp} GP</button>` : ""}
         <div class="location-bar">
-          <span>📍 <strong>${escapeHtml(loc.name)}</strong>${depth > 0 ? ` • 🔥 Prof.${depth}` : ""}${p.exploreBonus > 0 ? ` • 🔦 +${p.exploreBonus}` : ""}${p.shieldActive > 0 ? ` • 🛡️ ${p.shieldActive}` : ""}${p.luckyCoinActive ? " • 🪙 Sorte" : ""}</span>
+          <span>${state.inTown ? "🏘️ <strong>Taverna</strong>" : `📍 <strong>${escapeHtml(loc.name)}</strong> • Prof.${depth}/${maxDepth}`}${p.exploreBonus > 0 ? ` • 🔦 +${p.exploreBonus}` : ""}${p.shieldActive > 0 ? ` • 🛡️ ${p.shieldActive}` : ""}${p.luckyCoinActive ? " • 🪙 Sorte" : ""}</span>
           <span class="badge badge-neutral">${escapeHtml(state.seed)}</span>
         </div>
       </div>
@@ -2327,44 +2455,22 @@
         </div>
       </div>
 
-      ${encounterHtml}
+      ${mainAreaHtml}
 
       <div class="card">
-        <h3 class="card-title">
-          <span>🗣️ Rumor da Masmorra</span>
-          <button type="button" class="btn btn-secondary btn-sm" data-action="rumor" ${p.rumorUsedInLoc ? "disabled" : ""}>
-            ${p.rumorUsedInLoc ? "Usado neste local" : "Ouvir (3 GP)"}
-          </button>
-        </h3>
-        <p class="muted">
-          ${
-            p.activeRumor
-              ? "<strong>Rumor ativo:</strong> pronto para afetar o próximo encontro compatível!"
-              : "Pague 3 GP (1x por local) para conseguir uma pista real que afeta a próxima exploração."
-          }
-        </p>
-      </div>
-
-      <div class="card">
-        <h3 class="card-title">📜 Quadro de Contratos</h3>
-        ${bountyHtml}
-      </div>
-
-      <div class="card">
-        <h3 class="card-title">Viajar para outro local</h3>
+        <h3 class="card-title">${state.inTown ? "Partir para uma Masmorra" : "Viajar para outro local"}</h3>
         <div class="item-list">
-          ${locs
-            .filter((l) => l.id !== loc.id)
+          ${destinations
             .map((l) => {
               const won = (p.trophies || []).includes(l.id);
               return `
               <div class="item-row">
                 <div class="item-meta">
-                  <p class="item-name">${escapeHtml(l.name)} <span class="badge badge-neutral">Nív. ${l.tier}</span>${won ? ' <span class="badge badge-treasure">👑</span>' : ""}</p>
+                  <p class="item-name">${escapeHtml(l.name)} <span class="badge badge-neutral">Nív. ${l.tier}</span>${won ? ' <span class="badge badge-treasure">👑 Limpo</span>' : ""}</p>
                   <p class="item-desc">${escapeHtml(l.desc)}</p>
                 </div>
-                <button type="button" class="btn btn-secondary btn-sm" data-action="travel" data-id="${escapeHtml(l.id)}">
-                  ${l.travelCost} GP
+                <button type="button" class="btn btn-secondary btn-sm" data-action="travel" data-id="${escapeHtml(l.id)}" ${won ? "disabled" : ""}>
+                  ${won ? "Limpo" : `${l.travelCost} GP`}
                 </button>
               </div>
             `;
@@ -2389,7 +2495,7 @@
 
     const invHtml =
       state.inventory.length === 0
-        ? '<p class="muted">Sua mochila está vazia. Visite a aba Loja para se equipar.</p>'
+        ? '<p class="muted">Sua mochila está vazia. Volte à Taverna para comprar itens.</p>'
         : state.inventory
             .map((entry) => {
               const item = getShopItem(entry.id);
@@ -2406,27 +2512,29 @@
             })
             .join("");
 
-    const shopHtml = shop
-      .map((item) => {
-        const price = getItemCost(item);
-        return `
-        <div class="item-row">
-          <div class="item-meta">
-            <p class="item-name">${escapeHtml(item.name)} <span class="badge badge-neutral">${escapeHtml(item.type)}</span></p>
-            <p class="item-desc">${escapeHtml(item.desc)}</p>
-          </div>
-          <button type="button" class="btn btn-secondary btn-sm" data-action="buy-item" data-id="${escapeHtml(item.id)}" ${state.player.gp < price ? "disabled" : ""}>
-            ${price} GP
-          </button>
-        </div>
-      `;
-      })
-      .join("");
+    const shopHtml = !state.inTown
+      ? `<p class="muted">A Loja só está disponível na <strong>Taverna/Cidade</strong>. Volte para lá pela aba Jogar (${getTownTravelCost()} GP).</p>`
+      : shop
+          .map((item) => {
+            const price = getItemCost(item);
+            return `
+            <div class="item-row">
+              <div class="item-meta">
+                <p class="item-name">${escapeHtml(item.name)} <span class="badge badge-neutral">${escapeHtml(item.type)}</span></p>
+                <p class="item-desc">${escapeHtml(item.desc)}</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" data-action="buy-item" data-id="${escapeHtml(item.id)}" ${state.player.gp < price ? "disabled" : ""}>
+                ${price} GP
+              </button>
+            </div>
+          `;
+          })
+          .join("");
 
     el.innerHTML = `
       <div class="sub-tabs">
         <button type="button" class="sub-tab ${state.gearTab === "inventory" ? "active" : ""}" data-action="set-gear-tab" data-value="inventory">🎒 Mochila</button>
-        <button type="button" class="sub-tab ${state.gearTab === "shop" ? "active" : ""}" data-action="set-gear-tab" data-value="shop">🛒 Loja (${state.player.gp} GP)</button>
+        <button type="button" class="sub-tab ${state.gearTab === "shop" ? "active" : ""}" data-action="set-gear-tab" data-value="shop">🛒 Loja (${state.inTown ? `${state.player.gp} GP` : "Taverna"})</button>
       </div>
 
       <div class="card">
@@ -2444,7 +2552,7 @@
       </div>
 
       <div class="card">
-        <h3 class="card-title">${state.gearTab === "inventory" ? "Itens na Mochila" : "Mercador da Masmorra"}</h3>
+        <h3 class="card-title">${state.gearTab === "inventory" ? "Itens na Mochila" : "Mercador da Taverna"}</h3>
         <div class="item-list">
           ${state.gearTab === "inventory" ? invHtml : shopHtml}
         </div>
@@ -2458,6 +2566,10 @@
     const s = state.stats;
     const cls = CLASSES[state.player.classId] || CLASSES.warrior;
     const tr = TRAITS[state.player.traitId] || TRAITS.none;
+    const retiredList = (state.retiredClasses || [])
+      .map((id) => CLASSES[id]?.name)
+      .filter(Boolean)
+      .join(", ");
 
     el.innerHTML = `
       <div class="card">
@@ -2466,19 +2578,11 @@
           <button type="button" class="btn btn-secondary btn-sm no-print" data-action="print-journal">🖨️ Imprimir / PDF</button>
         </h3>
         <p class="muted" style="margin-bottom:8px;">Nível ${state.player.level} • ${escapeHtml(cls.name)} • Traço: ${escapeHtml(tr.name)} • Seed: <strong>${escapeHtml(state.seed)}</strong></p>
+        ${retiredList ? `<p class="muted" style="margin-bottom:8px;">🏆 Classes aposentadas: <strong>${escapeHtml(retiredList)}</strong></p>` : ""}
         <div class="hud-grid">
-          <div class="stat-box">
-            <span class="stat-label">Vitórias</span>
-            <span class="stat-value">${s.enemiesDefeated}</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">GP Total</span>
-            <span class="stat-value stat-gp">${s.totalGpEarned}</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-label">Chefes</span>
-            <span class="stat-value stat-bonus">${s.bossesDefeated || 0}</span>
-          </div>
+          <div class="stat-box"><span class="stat-label">Vitórias</span><span class="stat-value">${s.enemiesDefeated}</span></div>
+          <div class="stat-box"><span class="stat-label">GP Total</span><span class="stat-value stat-gp">${s.totalGpEarned}</span></div>
+          <div class="stat-box"><span class="stat-label">Chefes</span><span class="stat-value stat-bonus">${s.bossesDefeated || 0}</span></div>
         </div>
         <p class="muted">Troféus: ${(state.player.trophies || []).length}/8 • Explorações: ${s.explorations} • Turno: ${state.turn}</p>
       </div>
@@ -2516,12 +2620,12 @@
 
     el.innerHTML = `
       <div class="card">
-        <h3 class="card-title">Guia Rápido (v5 — Bloco 3)</h3>
+        <h3 class="card-title">Guia Rápido (v6)</h3>
         <ul class="rules-list">
-          <li><strong>Seed:</strong> compartilhe o código <code>${escapeHtml(state.seed)}</code> com amigos para jogar a mesma masmorra.</li>
-          <li><strong>Combate:</strong> você rola <code>1d6 + acerto</code> e <code>1d6 + dano</code>; se errar, o monstro contra-ataca com <code>1d6 + bônus</code>.</li>
-          <li><strong>Armadilhas:</strong> causam dano fixo em caso de falha.</li>
-          <li><strong>Contratos:</strong> aceite 1 missão no quadro da aba Jogar para ganhar bônus de GP, XP e itens.</li>
+          <li><strong>Profundidade & Chefes:</strong> o Chefe só desperta na profundidade máxima (T1: 1 • T2–T3: 2 • T4: 3) após atingir a cota de abates. Derrotá-lo limpa o local.</li>
+          <li><strong>Taverna:</strong> Loja, Rumor e Contratos só ficam disponíveis na Taverna. O custo de volta é <code>Tier × 4 GP</code>.</li>
+          <li><strong>XP:</strong> só é ganho em testes (combate, armadilhas e eventos de rolagem).</li>
+          <li><strong>Aposentadoria:</strong> meta padrão de <code>200 GP</code>. Heróis aposentados ficam bloqueados para novas runs.</li>
         </ul>
       </div>
 
@@ -2737,6 +2841,9 @@
           break;
         case "camp":
           returnToCamp();
+          break;
+        case "travel-town":
+          travelToTown();
           break;
         case "rumor":
           buyRumor();
