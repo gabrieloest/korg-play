@@ -1,4 +1,4 @@
-const CACHE_NAME = "korg-play-cache-v13";
+const CACHE_NAME = "korg-play-cache-v14";
 const BASE_PATH = "/korg-play";
 
 const PRECACHE_URLS = [
@@ -43,6 +43,12 @@ const PRECACHE_URLS = [
   `${BASE_PATH}/assets/cards/boss_skeleton_captain.webp`,
   `${BASE_PATH}/assets/cards/boss_spider_queen.webp`,
   `${BASE_PATH}/assets/cards/boss_swamp_hydra.webp`,
+
+  // Chefes Tier 3 e Tier 4
+  `${BASE_PATH}/assets/cards/boss_lesser_lich.webp`,
+  `${BASE_PATH}/assets/cards/boss_runic_golem.webp`,
+  `${BASE_PATH}/assets/cards/boss_young_dragon.webp`,
+  `${BASE_PATH}/assets/cards/boss_korgar.webp`,
 ];
 
 const IGNORED_HOSTS = [
