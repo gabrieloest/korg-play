@@ -1,4 +1,4 @@
-const CACHE_NAME = "korg-play-cache-v14";
+const CACHE_NAME = "korg-play-cache-v15";
 const BASE_PATH = "/korg-play";
 
 const PRECACHE_URLS = [

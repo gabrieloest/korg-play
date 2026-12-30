@@ -2,7 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "korg_play_state_v1";
-  const SCHEMA_VERSION = 6;
+  const SCHEMA_VERSION = 7;
 
   const CLASSES = {
     warrior: {
@@ -247,11 +247,152 @@
     },
   };
 
+  const ACHIEVEMENTS = [
+    {
+      id: "first_blood",
+      icon: "🩸",
+      title: "Primeiro Sangue",
+      desc: "Derrote seu primeiro monstro.",
+    },
+    {
+      id: "boss_slayer",
+      icon: "👑",
+      title: "Matador de Chefes",
+      desc: "Limpe um local derrotando seu chefe.",
+    },
+    {
+      id: "rich_hero",
+      icon: "💰",
+      title: "Bolso Cheio",
+      desc: "Acumule 100 GP ou mais em uma partida.",
+    },
+    {
+      id: "retired_1",
+      icon: "🏆",
+      title: "Aposentadoria Digna",
+      desc: "Aposente 1 herói com sucesso.",
+    },
+    {
+      id: "veteran_4",
+      icon: "⚔️",
+      title: "Mestre das Classes",
+      desc: "Aposente todas as 4 classes.",
+    },
+    {
+      id: "korgar_end",
+      icon: "🔥",
+      title: "Fim do Abismo",
+      desc: "Derrote o Arquidemônio Korgar.",
+    },
+  ];
+
+  // =========================================================================
+  // MOTOR DE ÁUDIO RETRÔ (WEB AUDIO API — 100% OFFLINE)
+  // =========================================================================
+  let audioCtx = null;
+
+  function playSfx(type) {
+    if (!state.soundEnabled) return;
+    try {
+      if (!audioCtx)
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === "dice") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(440, now + 0.08);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      } else if (type === "hit") {
+        osc.type = "square";
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(60, now + 0.12);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.start(now);
+        osc.stop(now + 0.14);
+      } else if (type === "crit") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(880, now + 0.15);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.start(now);
+        osc.stop(now + 0.22);
+      } else if (type === "damage") {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(45, now + 0.18);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.start(now);
+        osc.stop(now + 0.2);
+      } else if (type === "gold") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(660, now);
+        osc.frequency.setValueAtTime(880, now + 0.07);
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.start(now);
+        osc.stop(now + 0.22);
+      } else if (type === "levelup") {
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(392, now);
+        osc.frequency.setValueAtTime(523, now + 0.09);
+        osc.frequency.setValueAtTime(659, now + 0.18);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.35);
+      }
+    } catch {
+      /* silencia se o browser bloquear áudio */
+    }
+  }
+
+  function unlockAchievement(id) {
+    if (!Array.isArray(state.achievements)) state.achievements = [];
+    if (state.achievements.includes(id)) return;
+    const ach = ACHIEVEMENTS.find((a) => a.id === id);
+    if (!ach) return;
+    state.achievements.push(id);
+    addJournal(
+      `🏅 Conquista desbloqueada: ${ach.icon} ${ach.title}!`,
+      "treasure",
+    );
+    showToast(`Conquista: ${ach.icon} ${ach.title}!`);
+    playSfx("levelup");
+  }
+
+  function recordHallOfFame(outcome) {
+    if (!Array.isArray(state.hallOfFame)) state.hallOfFame = [];
+    const cls = CLASSES[state.player.classId] || CLASSES.warrior;
+    state.hallOfFame.unshift({
+      name: state.player.name,
+      className: cls.name,
+      level: state.player.level,
+      gp: state.player.gp,
+      trophies: (state.player.trophies || []).length,
+      seed: state.seed,
+      outcome,
+      date: new Date().toLocaleDateString("pt-BR"),
+    });
+    if (state.hallOfFame.length > 20) state.hallOfFame.length = 20;
+  }
+
   // =========================================================================
   // PACOTE PADRÃO EQUILIBRADO (8 LOCAIS + 48 ENCONTROS + EVENTOS DE ESCOLHA)
   // =========================================================================
   const DEFAULT_RULESET = {
-    name: "Padrão Equilibrado Korg Play (v6)",
+    name: "Padrão Equilibrado Korg Play (v7)",
     shop: [
       {
         id: "potion_small",
@@ -1034,6 +1175,9 @@
       seedCursor: hashSeedString(initialSeed),
       inTown: false,
       retiredClasses: [],
+      soundEnabled: true,
+      achievements: [],
+      hallOfFame: [],
       lastEncounterTitle: null,
       activeBounty: null,
       player: {
@@ -1220,6 +1364,7 @@
   function animateDie(value, total, detail) {
     state.lastRoll = { value, total, detail };
     if (value > state.stats.highestRoll) state.stats.highestRoll = value;
+    playSfx("dice");
     const dieEl = document.getElementById("active-die");
     if (dieEl) {
       dieEl.classList.remove("rolling");
@@ -1250,6 +1395,8 @@
     if (isTreasure && state.player.traitId === "greedy") finalAmount += 3;
     state.player.gp += finalAmount;
     state.stats.totalGpEarned += finalAmount;
+    playSfx("gold");
+    if (state.player.gp >= 100) unlockAchievement("rich_hero");
     return finalAmount;
   }
 
@@ -1261,6 +1408,7 @@
       state.player.level += 1;
       state.player.nextLevelXp = state.player.level * 60;
       state.pendingLevelUps += 1;
+      playSfx("levelup");
       addJournal(`⬆️ Subiu para o Nível ${state.player.level}!`, "treasure");
     }
     if (state.pendingLevelUps > 0) openLevelUpModal();
@@ -1310,6 +1458,7 @@
     }
 
     state.player.hp = Math.max(0, state.player.hp - dmg);
+    playSfx("damage");
     addJournal(
       `Sofreu ${dmg} de dano de ${sourceLabel}${absorbedNote}.`,
       "danger",
@@ -1321,6 +1470,7 @@
         `${state.player.name} caiu na masmorra (${getLocation().name}).`,
         "danger",
       );
+      recordHallOfFame("dead");
       openEndRunModal();
     }
     return { dmg, absorbedNote };
@@ -1526,7 +1676,6 @@
     const boss = LOCATION_BOSSES[loc.id];
     const hasTrophy = (state.player.trophies || []).includes(loc.id);
 
-    // Chefe só desperta na profundidade máxima e após a cota de abates
     if (boss && !hasTrophy && depth >= maxDepth && killsHere >= bossReq) {
       const startHp =
         state.player.activeRumor === "wounded_foe"
@@ -1560,7 +1709,6 @@
       return;
     }
 
-    // Anti-repetição ("Efeito 5")
     let encIndex = (total - 1) % loc.encounters.length;
     if (state.lastEncounterTitle === loc.encounters[encIndex].title) {
       encIndex = (encIndex + 1) % loc.encounters.length;
@@ -1813,8 +1961,9 @@
     const wDmg = getWeaponDmgBonus();
     let dmg = dmgRoll + wDmg;
     let critTxt = "";
+    const wasCrit = Boolean(enc.lastHitCrit);
 
-    if (enc.lastHitCrit) {
+    if (wasCrit) {
       dmg += 2;
       critTxt += " [CRÍTICO +2!]";
       if (state.player.traitId === "scarred") {
@@ -1822,6 +1971,8 @@
         critTxt += " [Cicatriz +2!]";
       }
     }
+
+    playSfx(wasCrit ? "crit" : "hit");
 
     enc.awaitingDamage = false;
     enc.lastHitCrit = false;
@@ -1842,10 +1993,14 @@
       const loot = gainGp(enc.gp || 10, false);
       const xpGain = enc.xp || 15;
       state.stats.enemiesDefeated += 1;
+      unlockAchievement("first_blood");
       progressBounty("kills");
 
       if (enc.isBoss) {
         state.stats.bossesDefeated += 1;
+        unlockAchievement("boss_slayer");
+        if (state.player.locationId === "abyss")
+          unlockAchievement("korgar_end");
         progressBounty("bosses");
         if (!state.player.trophies.includes(state.player.locationId)) {
           state.player.trophies.push(state.player.locationId);
@@ -1984,6 +2139,7 @@
       return;
     }
     state.player.gp -= finalCost;
+    playSfx("gold");
 
     if (item.type === "weapon") {
       state.equipment.weaponId = item.id;
@@ -2108,6 +2264,9 @@
     if (!state.retiredClasses.includes(state.player.classId)) {
       state.retiredClasses.push(state.player.classId);
     }
+    unlockAchievement("retired_1");
+    if (state.retiredClasses.length >= 4) unlockAchievement("veteran_4");
+    recordHallOfFame("retired");
     addJournal(
       `🏆 ${state.player.name} (${CLASSES[state.player.classId].name}) aposentou-se no Nível ${state.player.level} com ${state.player.gp} GP!`,
       "treasure",
@@ -2162,10 +2321,21 @@
 
     const prevPin = state.security.pinHash;
     const prevCustom = state.customRuleset;
+    const prevSound = state.soundEnabled;
+    const prevAch = Array.isArray(state.achievements)
+      ? [...state.achievements]
+      : [];
+    const prevHof = Array.isArray(state.hallOfFame)
+      ? [...state.hallOfFame]
+      : [];
+
     state = createDefaultState();
     state.security.pinHash = prevPin;
     state.customRuleset = prevCustom;
     state.retiredClasses = prevRetired;
+    state.soundEnabled = prevSound;
+    state.achievements = prevAch;
+    state.hallOfFame = prevHof;
     state.onboarded = true;
 
     const cleanSeed =
@@ -2588,6 +2758,42 @@
       </div>
 
       <div class="card">
+        <h3 class="card-title">🏅 Conquistas (${(state.achievements || []).length}/${ACHIEVEMENTS.length})</h3>
+        <div class="achievement-grid">
+          ${ACHIEVEMENTS.map((a) => {
+            const ok = (state.achievements || []).includes(a.id);
+            return `
+              <div class="ach-card ${ok ? "unlocked" : ""}">
+                <div class="ach-title">${a.icon} ${escapeHtml(a.title)}</div>
+                <div class="muted">${escapeHtml(a.desc)}</div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">🏛️ Salão dos Heróis</h3>
+        ${
+          (state.hallOfFame || []).length === 0
+            ? '<p class="muted">Nenhum herói registrado ainda. Complete ou encerre uma run!</p>'
+            : (state.hallOfFame || [])
+                .map(
+                  (h) => `
+              <div class="hof-row">
+                <div>
+                  <strong>${h.outcome === "retired" ? "🏆" : "💀"} ${escapeHtml(h.name)}</strong> (${escapeHtml(h.className)})
+                  <div class="muted" style="font-size:11px;">Nv. ${h.level} • ${h.trophies}/8 troféus • ${escapeHtml(h.seed)} • ${escapeHtml(h.date)}</div>
+                </div>
+                <span class="badge ${h.outcome === "retired" ? "badge-treasure" : "badge-danger"}">${h.gp} GP</span>
+              </div>
+            `,
+                )
+                .join("")
+        }
+      </div>
+
+      <div class="card">
         <h3 class="card-title">Diário Cronológico</h3>
         <div class="item-list">
           ${
@@ -2620,13 +2826,16 @@
 
     el.innerHTML = `
       <div class="card">
-        <h3 class="card-title">Guia Rápido (v6)</h3>
+        <h3 class="card-title">Guia Rápido (v7)</h3>
         <ul class="rules-list">
           <li><strong>Profundidade & Chefes:</strong> o Chefe só desperta na profundidade máxima (T1: 1 • T2–T3: 2 • T4: 3) após atingir a cota de abates. Derrotá-lo limpa o local.</li>
           <li><strong>Taverna:</strong> Loja, Rumor e Contratos só ficam disponíveis na Taverna. O custo de volta é <code>Tier × 4 GP</code>.</li>
           <li><strong>XP:</strong> só é ganho em testes (combate, armadilhas e eventos de rolagem).</li>
           <li><strong>Aposentadoria:</strong> meta padrão de <code>200 GP</code>. Heróis aposentados ficam bloqueados para novas runs.</li>
         </ul>
+        <button type="button" class="btn btn-secondary btn-sm" style="margin-top:10px;" data-action="toggle-sound">
+          ${state.soundEnabled ? "🔊 Som: Ligado" : "🔇 Som: Desligado"}
+        </button>
       </div>
 
       <div class="card">
@@ -2886,6 +3095,13 @@
           break;
         case "pick-perk":
           pickLevelPerk(actionEl.dataset.id);
+          break;
+        case "toggle-sound":
+          state.soundEnabled = !state.soundEnabled;
+          persistState();
+          if (state.soundEnabled) playSfx("gold");
+          showToast(state.soundEnabled ? "Som ligado!" : "Som desligado.");
+          renderRulesView();
           break;
         case "set-gear-tab":
           state.gearTab = actionEl.dataset.value;
