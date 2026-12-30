@@ -15,13 +15,12 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Cabeçalho -->
     <header class="app-header">
       <div class="brand">
         <span class="brand-badge" aria-hidden="true">K6</span>
         <div>
           <h1>Korg Play</h1>
-          <p class="brand-sub" id="header-subtitle">Masmorra de Bolso • Offline</p>
+          <p class="brand-sub" id="header-subtitle">Masmorra de Bolso • v2</p>
         </div>
       </div>
       <div class="header-actions">
@@ -34,7 +33,6 @@
       </div>
     </header>
 
-    <!-- Caixa de Diagnóstico de Erro em Tempo de Execução -->
     <div id="runtime-error-box" class="error-box" role="alert" style="display: none;">
       <p class="error-title">⚠️ Ocorreu um erro inesperado</p>
       <p id="runtime-error-msg" class="error-msg"></p>
@@ -44,10 +42,8 @@
       </div>
     </div>
 
-    <!-- Banner de Toast -->
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <!-- Área Principal -->
     <main class="app-main">
       <section id="view-play" class="view active" aria-label="Jogar"></section>
       <section id="view-gear" class="view" aria-label="Mochila e Loja"></section>
@@ -55,7 +51,6 @@
       <section id="view-rules" class="view" aria-label="Regras e Dados"></section>
     </main>
 
-    <!-- Navegação Inferior Fixa -->
     <nav class="bottom-nav" aria-label="Navegação principal">
       <button type="button" class="nav-btn active" data-view="play">
         <span class="nav-icon" aria-hidden="true">⚔️</span>
@@ -83,16 +78,34 @@
         <span class="brand-badge">K6</span>
         <h2 id="onboarding-title">Nova Expedição</h2>
       </div>
-      <p class="muted">Configure seu aventureiro para iniciar uma partida solo 100% offline e privada.</p>
+      <p class="muted">Configure seu aventureiro para iniciar uma partida solo 100% offline.</p>
       <form id="onboarding-form" class="form-stack">
         <label class="field">
           <span>Nome do Aventureiro</span>
           <input type="text" id="ob-name" maxlength="24" placeholder="Ex.: Korg, o Errante" value="Korg" required />
         </label>
+        <label class="field">
+          <span>Classe</span>
+          <select id="ob-class">
+            <option value="warrior">Guerreiro (+2 HP máx., +1 ataque inicial)</option>
+            <option value="rogue">Ladino (+1 esquiva, 1 fuga grátis/local)</option>
+            <option value="cleric">Clérigo (+1 HP em santuários, +1 Poção)</option>
+            <option value="hunter">Caçador (+25% GP em saques, -2 HP máx.)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Traço / Maldição (opcional)</span>
+          <select id="ob-trait">
+            <option value="none">Nenhum</option>
+            <option value="greedy">Ganancioso (+3 GP em tesouros, fuga +1 dano)</option>
+            <option value="scarred">Cicatriz Antiga (-2 HP máx., 6 natural +2 dano)</option>
+            <option value="blessed">Abençoado (Inicia com Moeda da Sorte e Amuleto)</option>
+          </select>
+        </label>
         <div class="field-row">
           <label class="field">
-            <span>HP Inicial</span>
-            <input type="number" id="ob-hp" min="6" max="30" value="12" required />
+            <span>HP Base</span>
+            <input type="number" id="ob-hp" min="8" max="30" value="12" required />
           </label>
           <label class="field">
             <span>Meta de Ouro (GP)</span>
@@ -100,15 +113,20 @@
           </label>
         </div>
         <label class="field">
-          <span>Pacote de Regras / Tabelas</span>
+          <span>Modo de Dificuldade</span>
           <select id="ob-ruleset">
-            <option value="standard">Padrão Completo (8 Locais, 48 Encontros)</option>
-            <option value="hardcore">Sobrevivência (Início com 10 HP, +1 dificuldade)</option>
+            <option value="standard">Padrão Equilibrado (8 Locais, 48 Encontros)</option>
+            <option value="hardcore">Sobrevivência (+1 dificuldade nos monstros)</option>
           </select>
         </label>
         <button type="submit" class="btn btn-accent btn-block">Entrar na Masmorra</button>
       </form>
     </div>
+  </div>
+
+  <!-- Overlay: Level Up -->
+  <div id="levelup-overlay" class="overlay" aria-modal="true" role="dialog" aria-labelledby="levelup-title">
+    <div class="modal-card" id="levelup-content"></div>
   </div>
 
   <!-- Overlay: Bloqueio por PIN -->
