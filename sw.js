@@ -6,7 +6,37 @@ const PRECACHE_URLS = [
   `${BASE_PATH}/index.html`,
   `${BASE_PATH}/styles.css`,
   `${BASE_PATH}/app.js`,
-  `${BASE_PATH}/manifest.json`
+  `${BASE_PATH}/manifest.json`,
+
+  // Heróis
+  `${BASE_PATH}/assets/cards/warrior.webp`,
+  `${BASE_PATH}/assets/cards/rogue.webp`,
+  `${BASE_PATH}/assets/cards/cleric.webp`,
+  `${BASE_PATH}/assets/cards/hunter.webp`,
+
+  // Monstros Tier 1 (Floresta & Ruínas)
+  `${BASE_PATH}/assets/cards/goblin_scout.webp`,
+  `${BASE_PATH}/assets/cards/grey_wolf.webp`,
+  `${BASE_PATH}/assets/cards/skeleton_guard.webp`,
+  `${BASE_PATH}/assets/cards/giant_rat.webp`,
+
+  // Monstros Tier 2 (Minas & Pântano)
+  `${BASE_PATH}/assets/cards/kobold_miner.webp`,
+  `${BASE_PATH}/assets/cards/cave_spider.webp`,
+  `${BASE_PATH}/assets/cards/bullfrog.webp`,
+  `${BASE_PATH}/assets/cards/bog_ghoul.webp`,
+
+  // Monstros Tier 3 (Cripta & Torre)
+  `${BASE_PATH}/assets/cards/armored_zombie.webp`,
+  `${BASE_PATH}/assets/cards/shadow_wraith.webp`,
+  `${BASE_PATH}/assets/cards/clay_golem.webp`,
+  `${BASE_PATH}/assets/cards/stone_gargoyle.webp`,
+
+  // Monstros Tier 4 (Cidadela & Abismo)
+  `${BASE_PATH}/assets/cards/black_knight.webp`,
+  `${BASE_PATH}/assets/cards/guard_ogres.webp`,
+  `${BASE_PATH}/assets/cards/hellhound.webp`,
+  `${BASE_PATH}/assets/cards/abyss_lord.webp`
 ];
 
 const IGNORED_HOSTS = [
