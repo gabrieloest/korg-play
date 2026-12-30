@@ -1,0 +1,1373 @@
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'korg_play_state_v1';
+  const SCHEMA_VERSION = 1;
+
+  // =========================================================================
+  // PACOTE PADRÃO ABERTO / COMPATÍVEL COM O LOOP DE KORG (8 LOCAIS + 48 ENC.)
+  // =========================================================================
+  const DEFAULT_RULESET = {
+    name: 'Padrão Aberto Korg Play (v1)',
+    shop: [
+      { id: 'potion_small', name: 'Poção de Sangue', type: 'consumable', cost: 15, effect: 'heal', value: 4, desc: 'Recupera +4 HP imediatamente.' },
+      { id: 'potion_large', name: 'Elixir Rubro', type: 'consumable', cost: 30, effect: 'heal', value: 8, desc: 'Recupera +8 HP imediatamente.' },
+      { id: 'rations', name: 'Rações de Viagem', type: 'consumable', cost: 10, effect: 'heal', value: 2, desc: 'Recupera +2 HP fora ou em combate.' },
+      { id: 'smoke_bomb', name: 'Bomba de Fumaça', type: 'consumable', cost: 18, effect: 'escape', value: 1, desc: 'Recuo garantido de qualquer combate sem sofrer dano.' },
+      { id: 'iron_buckler', name: 'Broquel de Ferro', type: 'armor', cost: 25, bonus: 1, desc: 'Reduz 1 de dano sofrido (não empilha com outra armadura).' },
+      { id: 'chain_mail', name: 'Cota de Malha', type: 'armor', cost: 55, bonus: 2, desc: 'Reduz 2 de dano sofrido (não empilha com outra armadura).' },
+      { id: 'dragon_cloak', name: 'Manto de Escamas', type: 'armor', cost: 85, bonus: 3, desc: 'Reduz 3 de dano sofrido (não empilha com outra armadura).' },
+      { id: 'dagger', name: 'Adaga Enferrujada', type: 'weapon', cost: 18, bonus: 1, desc: '+1 em rolagens de ataque (vale apenas a maior arma).' },
+      { id: 'longsword', name: 'Espada Longa', type: 'weapon', cost: 42, bonus: 2, desc: '+2 em rolagens de ataque (vale apenas a maior arma).' },
+      { id: 'war_axe', name: 'Machado de Guerra', type: 'weapon', cost: 72, bonus: 3, desc: '+3 em rolagens de ataque (vale apenas a maior arma).' },
+      { id: 'lucky_coin', name: 'Moeda da Sorte', type: 'relic', cost: 28, effect: 'reroll', value: 1, desc: 'Uso único: transforma um empate em vitória no ataque.' },
+      { id: 'torch', name: 'Tocha de Breu', type: 'tool', cost: 12, bonus: 1, desc: '+1 no próximo bônus de exploração (uso único).' },
+      { id: 'travel_pass', name: 'Salvo-Conduto', type: 'pass', cost: 10, effect: 'travel', value: 1, desc: 'Permite viajar para qualquer outro local imediatamente.' },
+      { id: 'amulet_ward', name: 'Amuleto de Pedra', type: 'consumable', cost: 22, effect: 'shield', value: 3, desc: 'Bloqueia o próximo ataque inimigo (até 3 de dano).' }
+    ],
+    locations: [
+      {
+        id: 'forest',
+        name: 'Floresta Sombria',
+        tier: 1,
+        travelCost: 0,
+        desc: 'Trilhas úmidas onde goblins e bandidos espreitam.',
+        encounters: [
+          { type: 'event', title: 'Trilha de Pegadas', desc: 'Pegadas recentes levam a uma clareira vazia. Você avança com cautela.', gp: 0, hp: 0 },
+          { type: 'treasure', title: 'Bolsa Abandonada', desc: 'Um alforje rasgado entre raízes esconde algumas moedas.', gp: 10, hp: 0 },
+          { type: 'trap', title: 'Laço de Caçador', desc: 'Uma corda puxa sua perna e derruba você no cascalho.', target: 4, failDmg: 2, gp: 0 },
+          { type: 'monster', title: 'Goblin Batedor', desc: 'Olhos amarelos brilham no mato com uma adaga curva.', target: 3, hp: 4, dmg: 2, gp: 14 },
+          { type: 'shrine', title: 'Fonte de Musgo', desc: 'Água límpida escorre de uma pedra antiga e alivia suas feridas.', hp: 3, gp: 0 },
+          { type: 'monster', title: 'Lobo Cinzento', desc: 'O predador rosna e salta entre os arbustos secos.', target: 4, hp: 5, dmg: 2, gp: 18 }
+        ]
+      },
+      {
+        id: 'ruins',
+        name: 'Ruínas de Pedra',
+        tier: 1,
+        travelCost: 8,
+        desc: 'Muralhas desmoronadas cheias de esqueletos e relicários.',
+        encounters: [
+          { type: 'trap', title: 'Laje Instável', desc: 'O piso cede sob suas botas e pedras caem ao redor.', target: 4, failDmg: 2, gp: 0 },
+          { type: 'treasure', title: 'Baú Enferrujado', desc: 'Dentro do baú quebrado há cálices de prata e moedas.', gp: 18, hp: 0 },
+          { type: 'monster', title: 'Esqueleto Guarda', desc: 'Ossos secos se erguem empunhando uma lança lascada.', target: 4, hp: 5, dmg: 2, gp: 18 },
+          { type: 'event', title: 'Epitáfio Antigo', desc: 'Você decifra um aviso na parede e evita um corredor ruim.', gp: 6, hp: 0 },
+          { type: 'monster', title: 'Rato Gigante', desc: 'Um roedor do tamanho de um cão protege seu ninho.', target: 3, hp: 4, dmg: 2, gp: 12 },
+          { type: 'shrine', title: 'Altar da Vela', desc: 'A chama ainda quente renova seu fôlego e coragem.', hp: 4, gp: 0 }
+        ]
+      },
+      {
+        id: 'mines',
+        name: 'Minas Abandonadas',
+        tier: 2,
+        travelCost: 12,
+        desc: 'Túneis estreitos com carrinhos parados e eco metálico.',
+        encounters: [
+          { type: 'treasure', title: 'Veio de Prata', desc: 'Com a ponta da lâmina você solta pepitas reluzentes.', gp: 22, hp: 0 },
+          { type: 'trap', title: 'Gás da Galeria', desc: 'Um vapor ácido escapa de uma fenda na rocha.', target: 4, failDmg: 3, gp: 0 },
+          { type: 'monster', title: 'Kobold Mineiro', desc: 'Ele atira pedras e gira uma picareta enferrujada.', target: 4, hp: 5, dmg: 3, gp: 20 },
+          { type: 'monster', title: 'Aranha das Cavernas', desc: 'Ela desce do teto em um fio espesso de teia.', target: 5, hp: 6, dmg: 3, gp: 25 },
+          { type: 'event', title: 'Carrinho de Suprimentos', desc: 'Você encontra um cantil lacrado e moedas de pagamento.', gp: 12, hp: 2 },
+          { type: 'shrine', title: 'Fissura Termal', desc: 'O vapor morno relaxa seus músculos feridos.', hp: 4, gp: 0 }
+        ]
+      },
+      {
+        id: 'swamp',
+        name: 'Pântano Negro',
+        tier: 2,
+        travelCost: 12,
+        desc: 'Névoa espessa, lodo traiçoeiro e criaturas anfíbias.',
+        encounters: [
+          { type: 'trap', title: 'Areia Movediça', desc: 'O lodo puxa suas botas rapidamente para baixo.', target: 4, failDmg: 3, gp: 0 },
+          { type: 'monster', title: 'Sapo-Touro Voraz', desc: 'Uma língua viscosa tenta arrastar você para o charco.', target: 4, hp: 6, dmg: 3, gp: 22 },
+          { type: 'event', title: 'Ervas Medicinais', desc: 'Você colhe folhas amargas que estancam cortes.', hp: 3, gp: 0 },
+          { type: 'treasure', title: 'Elmo Submerso', desc: 'Um guerreiro afundado deixou um saco de ouro preso ao cinto.', gp: 24, hp: 0 },
+          { type: 'monster', title: 'Ghoul do Charco', desc: 'Um cadáver inchado se ergue da água turva.', target: 5, hp: 7, dmg: 3, gp: 28 },
+          { type: 'shrine', title: 'Totem de Carvalho', desc: 'Um espírito antigo abençoa sua jornada.', hp: 3, gp: 8 }
+        ]
+      },
+      {
+        id: 'crypt',
+        name: 'Cripta Esquecida',
+        tier: 3,
+        travelCost: 15,
+        desc: 'Tumbas de pedra fria guardadas por mortos-vivos antigos.',
+        encounters: [
+          { type: 'monster', title: 'Zumbi Blindado', desc: 'Arrastando uma placa de ferro, ele avança sem parar.', target: 5, hp: 7, dmg: 3, gp: 28 },
+          { type: 'trap', title: 'Dardos da Parede', desc: 'Um clique seco dispara agulhas envenenadas.', target: 5, failDmg: 3, gp: 0 },
+          { type: 'treasure', title: 'Sarcófago Real', desc: 'Anéis e moedas de ouro repousam sobre um manto em pó.', gp: 32, hp: 0 },
+          { type: 'monster', title: 'Espectro Sombrio', desc: 'A temperatura cai enquanto garras etéreas surgem.', target: 5, hp: 7, dmg: 4, gp: 34 },
+          { type: 'shrine', title: 'Estátua da Luz', desc: 'Um feixe pálido cruza o teto e fecha seus ferimentos.', hp: 5, gp: 0 },
+          { type: 'event', title: 'Grimório Rasgado', desc: 'Você vende páginas intactas a um colecionador mentalmente.', gp: 15, hp: 0 }
+        ]
+      },
+      {
+        id: 'tower',
+        name: 'Torre do Mago',
+        tier: 3,
+        travelCost: 18,
+        desc: 'Escadarias em espiral, runas pulsantes e constructos.',
+        encounters: [
+          { type: 'trap', title: 'Runa Explosiva', desc: 'O símbolo no degrau brilha em laranja antes de estourar.', target: 5, failDmg: 4, gp: 0 },
+          { type: 'treasure', title: 'Cofre Alquímico', desc: 'Frascos raros e barras de ouro valem uma fortuna.', gp: 36, hp: 0 },
+          { type: 'monster', title: 'Gólem de Barro', desc: 'A estátua ganha vida com um estrondo grave.', target: 5, hp: 8, dmg: 4, gp: 35 },
+          { type: 'event', title: 'Poço de Mana', desc: 'Energia azul envolve seu corpo e recupera vitalidade.', hp: 5, gp: 0 },
+          { type: 'monster', title: 'Gárgula de Pedra', desc: 'Asas se abrem e ela mergulha do teto em sua direção.', target: 6, hp: 8, dmg: 4, gp: 40 },
+          { type: 'shrine', title: 'Círculo de Cura', desc: 'O selo mágico no chão fecha até feridas profundas.', hp: 6, gp: 0 }
+        ]
+      },
+      {
+        id: 'citadel',
+        name: 'Cidadela de Ferro',
+        tier: 4,
+        travelCost: 22,
+        desc: 'Fortaleza escura repleta de mercenários de elite.',
+        encounters: [
+          { type: 'monster', title: 'Cavaleiro Negro', desc: 'Sua espada pesada ecoa contra a armadura escura.', target: 6, hp: 9, dmg: 4, gp: 42 },
+          { type: 'trap', title: 'Armadilha de Lâminas', desc: 'Pêndulos cortantes varrem o corredor estreito.', target: 5, failDmg: 4, gp: 0 },
+          { type: 'treasure', title: 'Baú do Tesouro', desc: 'O pagamento inteiro da guarda está aqui.', gp: 45, hp: 0 },
+          { type: 'monster', title: 'Ogros da Guarda', desc: 'Dois brutamontes bloqueiam a ponte de pedra.', target: 6, hp: 10, dmg: 4, gp: 48 },
+          { type: 'event', title: 'Ferreiro Cativo', desc: 'Libertado, ele entrega moedas e conserta suas tiras.', gp: 20, hp: 3 },
+          { type: 'shrine', title: 'Capela Esquecida', desc: 'Um momento de silêncio restaura suas forças.', hp: 5, gp: 0 }
+        ]
+      },
+      {
+        id: 'abyss',
+        name: 'Trono do Abismo',
+        tier: 4,
+        travelCost: 25,
+        desc: 'Coração ardente da masmorra onde o maior saque aguarda.',
+        encounters: [
+          { type: 'monster', title: 'Cão Infernal', desc: 'Chamas escapam de sua mandíbula quando ele ataca.', target: 6, hp: 9, dmg: 4, gp: 45 },
+          { type: 'treasure', title: 'Pilha Dracônica', desc: 'Moedas antigas e coroas formam um monte reluzente.', gp: 60, hp: 0 },
+          { type: 'trap', title: 'Fissura de Lava', desc: 'O chão racha e o calor queima suas pernas.', target: 5, failDmg: 5, gp: 0 },
+          { type: 'monster', title: 'Senhor do Abismo', desc: 'A criatura ergue uma maça em brasa para esmagar você.', target: 6, hp: 12, dmg: 5, gp: 70 },
+          { type: 'shrine', title: 'Cálice Ancestral', desc: 'Um gole da essência antiga revitaliza todo o seu corpo.', hp: 8, gp: 0 },
+          { type: 'event', title: 'Portal de Saída', desc: 'Você encontra um atalho repleto de oferendas deixadas.', gp: 30, hp: 0 }
+        ]
+      }
+    ]
+  };
+
+  // =========================================================================
+  // ESTADO DEFENSIVO & VERSIONADO
+  // =========================================================================
+  function createDefaultState() {
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      onboarded: false,
+      activeView: 'play',
+      gearTab: 'inventory',
+      rulesetMode: 'standard',
+      customRuleset: null,
+      player: {
+        name: 'Korg',
+        hp: 12,
+        maxHp: 12,
+        gp: 20,
+        goalGp: 100,
+        locationId: 'forest',
+        exploreBonus: 0,
+        shieldActive: 0,
+        luckyCoinActive: false
+      },
+      inventory: [
+        { id: 'potion_small', qty: 1 }
+      ],
+      equipment: {
+        weaponId: null,
+        armorId: null
+      },
+      encounter: null,
+      lastRoll: {
+        value: null,
+        total: null,
+        detail: 'Pronto para rolar 1d6'
+      },
+      turn: 1,
+      stats: {
+        enemiesDefeated: 0,
+        totalGpEarned: 20,
+        highestRoll: 0,
+        explorations: 0,
+        trapsTriggered: 0
+      },
+      journal: [],
+      runEnded: null, // null | 'retired' | 'dead'
+      security: {
+        pinHash: null
+      }
+    };
+  }
+
+  function mergeDefaults(target, defaults) {
+    if (typeof defaults !== 'object' || defaults === null || Array.isArray(defaults)) {
+      return target === undefined ? defaults : target;
+    }
+    const out = { ...defaults };
+    if (typeof target === 'object' && target !== null && !Array.isArray(target)) {
+      for (const key of Object.keys(target)) {
+        if (key in defaults) {
+          out[key] = mergeDefaults(target[key], defaults[key]);
+        } else {
+          out[key] = target[key];
+        }
+      }
+    }
+    return out;
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return createDefaultState();
+      const parsed = JSON.parse(raw);
+      return mergeDefaults(parsed, createDefaultState());
+    } catch {
+      return createDefaultState();
+    }
+  }
+
+  let state = loadState();
+  let appLocked = Boolean(state.security && state.security.pinHash);
+  let pinBuffer = '';
+  let deferredInstallPrompt = null;
+  let toastTimer = null;
+
+  function persistState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (err) {
+      showRuntimeError(`Falha ao salvar no localStorage: ${err.message}`);
+    }
+  }
+
+  // =========================================================================
+  // HELPERS DE REGRAS, DADOS & LOG
+  // =========================================================================
+  function getRuleset() {
+    return state.customRuleset || DEFAULT_RULESET;
+  }
+
+  function getLocation(id = state.player.locationId) {
+    const locs = getRuleset().locations || DEFAULT_RULESET.locations;
+    return locs.find((l) => l.id === id) || locs[0];
+  }
+
+  function getShopItem(id) {
+    const shop = getRuleset().shop || DEFAULT_RULESET.shop;
+    return shop.find((i) => i.id === id) || null;
+  }
+
+  function getWeaponBonus() {
+    if (!state.equipment.weaponId) return 0;
+    const item = getShopItem(state.equipment.weaponId);
+    return item ? (item.bonus || 0) : 0;
+  }
+
+  function getArmorBonus() {
+    if (!state.equipment.armorId) return 0;
+    const item = getShopItem(state.equipment.armorId);
+    return item ? (item.bonus || 0) : 0;
+  }
+
+  function roll1d6() {
+    return Math.floor(Math.random() * 6) + 1;
+  }
+
+  function addJournal(text, type = 'info') {
+    state.journal.unshift({
+      turn: state.turn,
+      text,
+      type,
+      ts: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    });
+    if (state.journal.length > 200) state.journal.length = 200;
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  function showRuntimeError(msg) {
+    const box = document.getElementById('runtime-error-box');
+    const txt = document.getElementById('runtime-error-msg');
+    if (box && txt) {
+      txt.textContent = String(msg || 'Erro desconhecido');
+      box.style.display = 'block';
+    }
+  }
+
+  function animateDie(value, total, detail) {
+    state.lastRoll = { value, total, detail };
+    if (value > state.stats.highestRoll) {
+      state.stats.highestRoll = value;
+    }
+    const dieEl = document.getElementById('active-die');
+    if (dieEl) {
+      dieEl.classList.remove('rolling');
+      void dieEl.offsetWidth;
+      dieEl.classList.add('rolling');
+    }
+  }
+
+  function addInventory(itemId, qty = 1) {
+    const existing = state.inventory.find((i) => i.id === itemId);
+    if (existing) {
+      existing.qty += qty;
+    } else {
+      state.inventory.push({ id: itemId, qty });
+    }
+  }
+
+  function removeInventory(itemId, qty = 1) {
+    const idx = state.inventory.findIndex((i) => i.id === itemId);
+    if (idx === -1) return false;
+    state.inventory[idx].qty -= qty;
+    if (state.inventory[idx].qty <= 0) {
+      state.inventory.splice(idx, 1);
+    }
+    return true;
+  }
+
+  function gainGp(amount) {
+    if (amount <= 0) return;
+    state.player.gp += amount;
+    state.stats.totalGpEarned += amount;
+  }
+
+  function applyDamage(rawDamage, sourceLabel) {
+    const armor = getArmorBonus();
+    let dmg = Math.max(1, rawDamage - armor);
+    let absorbedNote = armor > 0 ? ` (armadura -${armor})` : '';
+
+    if (state.player.shieldActive > 0) {
+      const blocked = Math.min(dmg, state.player.shieldActive);
+      dmg -= blocked;
+      state.player.shieldActive -= blocked;
+      absorbedNote += ` (amuleto -${blocked})`;
+    }
+
+    state.player.hp = Math.max(0, state.player.hp - dmg);
+    addJournal(`Sofreu ${dmg} de dano de ${sourceLabel}${absorbedNote}.`, 'danger');
+
+    if (state.player.hp <= 0) {
+      state.runEnded = 'dead';
+      addJournal(`${state.player.name} caiu na masmorra (${getLocation().name}).`, 'danger');
+      openEndRunModal();
+    }
+    return { dmg, absorbedNote };
+  }
+
+  function healPlayer(amount, label = 'cura') {
+    const before = state.player.hp;
+    state.player.hp = Math.min(state.player.maxHp, state.player.hp + amount);
+    const healed = state.player.hp - before;
+    addJournal(`Recuperou ${healed} HP (${label}).`, 'success');
+    return healed;
+  }
+
+  // =========================================================================
+  // CRIPTOGRAFIA (PIN SHA-256 + BACKUP AES-GCM 256-BIT PBKDF2)
+  // =========================================================================
+  function fallbackHash(str) {
+    let h1 = 0xdeadbeef ^ str.length;
+    let h2 = 0x41c6ce57 ^ str.length;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+  }
+
+  async function sha256(text) {
+    if (window.crypto && crypto.subtle) {
+      const buf = new TextEncoder().encode(`korgplay:${text}`);
+      const hash = await crypto.subtle.digest('SHA-256', buf);
+      return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    return fallbackHash(`korgplay:${text}`);
+  }
+
+  function bytesToBase64(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function base64ToBytes(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  async function encryptBackup(plainJson, password) {
+    if (!window.crypto || !crypto.subtle) {
+      throw new Error('Web Crypto API indisponível neste navegador.');
+    }
+    const enc = new TextEncoder();
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+      keyMaterial,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt']
+    );
+    const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(plainJson));
+    return JSON.stringify({
+      format: 'korgplay-encrypted-v1',
+      salt: bytesToBase64(salt),
+      iv: bytesToBase64(iv),
+      data: bytesToBase64(new Uint8Array(cipher))
+    }, null, 2);
+  }
+
+  async function decryptBackup(payloadStr, password) {
+    const payload = JSON.parse(payloadStr);
+    if (payload.format !== 'korgplay-encrypted-v1') {
+      throw new Error('Formato de backup criptografado inválido.');
+    }
+    const salt = base64ToBytes(payload.salt);
+    const iv = base64ToBytes(payload.iv);
+    const data = base64ToBytes(payload.data);
+    const enc = new TextEncoder();
+    const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+      keyMaterial,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['decrypt']
+    );
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
+    return new TextDecoder().decode(plain);
+  }
+
+  // =========================================================================
+  // AÇÕES DO JOGO
+  // =========================================================================
+  function exploreLocation() {
+    if (state.runEnded || state.encounter) return;
+    const loc = getLocation();
+    const raw = roll1d6();
+    const bonus = state.player.exploreBonus || 0;
+    const total = Math.min(6, Math.max(1, raw + bonus));
+    state.player.exploreBonus = 0; // consome tocha/bônus
+    state.turn += 1;
+    state.stats.explorations += 1;
+
+    const encIndex = (total - 1) % loc.encounters.length;
+    const template = loc.encounters[encIndex];
+    const diffMod = state.rulesetMode === 'hardcore' ? 1 : 0;
+
+    state.encounter = {
+      ...template,
+      target: template.target ? Math.min(6, template.target + diffMod) : undefined,
+      currentHp: template.hp || 0,
+      maxHp: template.hp || 0,
+      resolved: false
+    };
+
+    const bonusTxt = bonus > 0 ? ` (+${bonus} tocha)` : '';
+    animateDie(raw, total, `Exploração em ${loc.name}: ${raw}${bonusTxt} → ${template.title}`);
+    addJournal(`Exploração (${raw}${bonusTxt}) em ${loc.name}: encontrou ${template.title}.`, template.type);
+
+    persistState();
+    renderAll();
+  }
+
+  function attackMonster() {
+    const enc = state.encounter;
+    if (!enc || enc.type !== 'monster' || enc.resolved || state.runEnded) return;
+
+    const raw = roll1d6();
+    const wBonus = getWeaponBonus();
+    const total = raw + wBonus;
+    const target = enc.target;
+    state.turn += 1;
+
+    let hit = total > target;
+    let usedCoin = false;
+    if (total === target && state.player.luckyCoinActive) {
+      hit = true;
+      usedCoin = true;
+      state.player.luckyCoinActive = false;
+    }
+
+    if (hit) {
+      const dmg = Math.max(2, raw);
+      enc.currentHp = Math.max(0, enc.currentHp - dmg);
+      const coinTxt = usedCoin ? ' [Moeda da Sorte!]' : '';
+      animateDie(raw, total, `Acerto! ${raw} + ${wBonus} = ${total} vs ${target}${coinTxt} (−${dmg} HP no inimigo)`);
+      addJournal(`Ataque (${raw}+${wBonus}=${total}) em ${enc.title}: causou ${dmg} de dano${coinTxt}.`, 'success');
+
+      if (enc.currentHp <= 0) {
+        enc.resolved = true;
+        gainGp(enc.gp || 10);
+        state.stats.enemiesDefeated += 1;
+        addJournal(`Vitória sobre ${enc.title}! Saqueou +${enc.gp || 10} GP.`, 'treasure');
+        showToast(`Vitória! +${enc.gp || 10} GP`);
+      }
+    } else {
+      animateDie(raw, total, `Falha! ${raw} + ${wBonus} = ${total} vs ${target} — contra-ataque!`);
+      addJournal(`Errou ${enc.title} (${raw}+${wBonus}=${total} vs ${target}).`, 'danger');
+      applyDamage(enc.dmg || 2, enc.title);
+    }
+
+    persistState();
+    renderAll();
+  }
+
+  function resolveTrap() {
+    const enc = state.encounter;
+    if (!enc || enc.type !== 'trap' || enc.resolved || state.runEnded) return;
+
+    const raw = roll1d6();
+    state.turn += 1;
+    state.stats.trapsTriggered += 1;
+
+    if (raw >= (enc.target || 4)) {
+      animateDie(raw, raw, `Esquivou da armadilha! (${raw} ≥ ${enc.target || 4})`);
+      addJournal(`Evitou ${enc.title} com rolagem ${raw}.`, 'success');
+      showToast('Armadilha evitada!');
+    } else {
+      animateDie(raw, raw, `Caiu na armadilha! (${raw} < ${enc.target || 4})`);
+      applyDamage(enc.failDmg || 2, enc.title);
+    }
+
+    enc.resolved = true;
+    persistState();
+    renderAll();
+  }
+
+  function resolveSimpleEncounter() {
+    const enc = state.encounter;
+    if (!enc || enc.resolved || state.runEnded) return;
+
+    if (enc.gp && enc.gp > 0) {
+      gainGp(enc.gp);
+      showToast(`+${enc.gp} GP coletados!`);
+      addJournal(`${enc.title}: obteve +${enc.gp} GP.`, 'treasure');
+    }
+    if (enc.hp && enc.hp > 0) {
+      const h = healPlayer(enc.hp, enc.title);
+      showToast(`+${h} HP recuperados!`);
+    }
+    if ((!enc.gp || enc.gp === 0) && (!enc.hp || enc.hp === 0)) {
+      addJournal(`${enc.title}: seguiu adiante.`, 'info');
+    }
+
+    enc.resolved = true;
+    persistState();
+    renderAll();
+  }
+
+  function fleeCombat() {
+    const enc = state.encounter;
+    if (!enc || enc.type !== 'monster' || enc.resolved) return;
+
+    const hasSmoke = state.inventory.some((i) => i.id === 'smoke_bomb' && i.qty > 0);
+    if (hasSmoke) {
+      removeInventory('smoke_bomb', 1);
+      addJournal(`Usou Bomba de Fumaça e escapou de ${enc.title} sem dano!`, 'info');
+      showToast('Fugiu com Bomba de Fumaça!');
+    } else {
+      applyDamage(1, `fuga de ${enc.title}`);
+      addJournal(`Recuou de ${enc.title} (1 de dano bruto).`, 'danger');
+    }
+
+    state.encounter = null;
+    persistState();
+    renderAll();
+  }
+
+  function dismissEncounter() {
+    state.encounter = null;
+    persistState();
+    renderAll();
+  }
+
+  function buyItem(itemId) {
+    const item = getShopItem(itemId);
+    if (!item) return;
+    if (state.player.gp < item.cost) {
+      showToast('Ouro (GP) insuficiente!');
+      return;
+    }
+    state.player.gp -= item.cost;
+
+    if (item.type === 'weapon') {
+      state.equipment.weaponId = item.id;
+      addJournal(`Comprou e equipou ${item.name} por ${item.cost} GP.`, 'info');
+      showToast(`${item.name} equipada!`);
+    } else if (item.type === 'armor') {
+      state.equipment.armorId = item.id;
+      addJournal(`Comprou e equipou ${item.name} por ${item.cost} GP.`, 'info');
+      showToast(`${item.name} equipada!`);
+    } else if (item.type === 'tool') {
+      state.player.exploreBonus += item.bonus || 1;
+      addJournal(`Comprou ${item.name} (+${item.bonus || 1} exploração) por ${item.cost} GP.`, 'info');
+      showToast(`+${item.bonus || 1} na próxima exploração!`);
+    } else {
+      addInventory(item.id, 1);
+      addJournal(`Comprou ${item.name} por ${item.cost} GP.`, 'info');
+      showToast(`${item.name} guardada na mochila!`);
+    }
+
+    persistState();
+    renderAll();
+  }
+
+  function useInventoryItem(itemId) {
+    const item = getShopItem(itemId);
+    if (!item) return;
+    const entry = state.inventory.find((i) => i.id === itemId);
+    if (!entry || entry.qty <= 0) return;
+
+    if (item.effect === 'heal') {
+      if (state.player.hp >= state.player.maxHp) {
+        showToast('HP já está cheio!');
+        return;
+      }
+      removeInventory(itemId, 1);
+      const h = healPlayer(item.value || 4, item.name);
+      showToast(`Usou ${item.name}: +${h} HP!`);
+    } else if (item.effect === 'shield') {
+      removeInventory(itemId, 1);
+      state.player.shieldActive += item.value || 3;
+      addJournal(`Ativou ${item.name}: bloqueia até ${item.value || 3} de dano.`, 'success');
+      showToast(`Escudo mágico ativo (+${item.value || 3})!`);
+    } else if (item.effect === 'reroll') {
+      removeInventory(itemId, 1);
+      state.player.luckyCoinActive = true;
+      addJournal(`Ativou ${item.name}: próximo empate no ataque vira vitória!`, 'treasure');
+      showToast('Moeda da Sorte ativa!');
+    } else if (item.effect === 'escape') {
+      if (state.encounter && state.encounter.type === 'monster' && !state.encounter.resolved) {
+        fleeCombat();
+        return;
+      }
+      showToast('Use durante um combate para fugir sem dano.');
+      return;
+    } else if (item.effect === 'travel') {
+      showToast('Escolha um destino na aba Jogar ou Loja.');
+      state.activeView = 'play';
+    }
+
+    persistState();
+    renderAll();
+  }
+
+  function travelTo(locId) {
+    const dest = getLocation(locId);
+    if (!dest || dest.id === state.player.locationId) return;
+
+    const hasPass = state.inventory.some((i) => i.id === 'travel_pass' && i.qty > 0);
+    if (hasPass) {
+      removeInventory('travel_pass', 1);
+      addJournal(`Usou Salvo-Conduto e viajou para ${dest.name}.`, 'info');
+      showToast(`Viajou para ${dest.name} (Salvo-Conduto)!`);
+    } else if (state.player.gp >= dest.travelCost) {
+      state.player.gp -= dest.travelCost;
+      addJournal(`Viajou para ${dest.name} (${dest.travelCost} GP).`, 'info');
+      showToast(`Chegou em ${dest.name}!`);
+    } else {
+      showToast(`Precisa de ${dest.travelCost} GP ou Salvo-Conduto.`);
+      return;
+    }
+
+    state.player.locationId = dest.id;
+    state.encounter = null;
+    persistState();
+    renderAll();
+  }
+
+  function retireHero() {
+    if (state.player.gp < state.player.goalGp) {
+      showToast(`Você precisa de ${state.player.goalGp} GP para se aposentar.`);
+      return;
+    }
+    state.runEnded = 'retired';
+    addJournal(`🏆 ${state.player.name} aposentou-se como lenda com ${state.player.gp} GP!`, 'treasure');
+    persistState();
+    openEndRunModal();
+  }
+
+  function startNewRun(config = {}) {
+    const prevPin = state.security.pinHash;
+    const prevCustom = state.customRuleset;
+    state = createDefaultState();
+    state.security.pinHash = prevPin;
+    state.customRuleset = prevCustom;
+    state.onboarded = true;
+    state.player.name = (config.name || 'Korg').trim() || 'Korg';
+    state.player.maxHp = Math.min(30, Math.max(6, Number(config.hp) || 12));
+    state.player.hp = state.player.maxHp;
+    state.player.goalGp = Math.min(500, Math.max(40, Number(config.goal) || 100));
+    state.rulesetMode = config.mode === 'hardcore' ? 'hardcore' : 'standard';
+    if (state.rulesetMode === 'hardcore') {
+      state.player.maxHp = Math.min(state.player.maxHp, 10);
+      state.player.hp = state.player.maxHp;
+    }
+    addJournal(`Início da jornada de ${state.player.name} em ${getLocation().name}. Meta: ${state.player.goalGp} GP.`, 'info');
+    persistState();
+    closeOverlay('onboarding-overlay');
+    closeOverlay('endrun-overlay');
+    renderAll();
+  }
+
+  // =========================================================================
+  // RENDERIZAÇÃO RESILIENTE (ISOLADA POR TRY/CATCH)
+  // =========================================================================
+  function renderPlayView() {
+    const el = document.getElementById('view-play');
+    if (!el) return;
+    const p = state.player;
+    const loc = getLocation();
+    const wBonus = getWeaponBonus();
+    const aBonus = getArmorBonus();
+    const pct = Math.min(100, Math.round((p.gp / p.goalGp) * 100));
+    const canRetire = p.gp >= p.goalGp && !state.runEnded;
+    const locs = getRuleset().locations || DEFAULT_RULESET.locations;
+
+    const enc = state.encounter;
+    let encounterHtml = '';
+
+    if (enc) {
+      const badgeLabel = {
+        monster: 'Monstro',
+        trap: 'Armadilha',
+        treasure: 'Tesouro',
+        event: 'Evento',
+        shrine: 'Santuário'
+      }[enc.type] || 'Encontro';
+
+      let actionsHtml = '';
+      if (!enc.resolved) {
+        if (enc.type === 'monster') {
+          actionsHtml = `
+            <div class="enemy-stats">
+              <span class="enemy-chip">🎯 Alvo: ${enc.target}+</span>
+              <span class="enemy-chip">❤️ HP: ${enc.currentHp}/${enc.maxHp}</span>
+              <span class="enemy-chip">⚔️ Dano: ${enc.dmg}</span>
+              <span class="enemy-chip">🪙 Saque: ${enc.gp} GP</span>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-accent" data-action="attack">Atacar (1d6+${wBonus})</button>
+              <button type="button" class="btn btn-secondary" data-action="flee">Recuar</button>
+            </div>
+          `;
+        } else if (enc.type === 'trap') {
+          actionsHtml = `
+            <div class="enemy-stats">
+              <span class="enemy-chip">🎯 Esquiva: ${enc.target}+</span>
+              <span class="enemy-chip">💥 Falha: −${enc.failDmg} HP</span>
+            </div>
+            <button type="button" class="btn btn-accent btn-block" data-action="resolve-trap">Testar Esquiva (1d6)</button>
+          `;
+        } else {
+          const btnTxt = enc.type === 'treasure' ? `Coletar (+${enc.gp} GP)` : enc.type === 'shrine' ? `Descansar (+${enc.hp} HP)` : 'Continuar';
+          actionsHtml = `<button type="button" class="btn btn-accent btn-block" data-action="resolve-simple">${btnTxt}</button>`;
+        }
+      } else {
+        actionsHtml = `<button type="button" class="btn btn-success btn-block" data-action="dismiss-encounter">Continuar Exploração</button>`;
+      }
+
+      encounterHtml = `
+        <div class="card encounter-card type-${enc.type}">
+          <span class="badge badge-${enc.type}">${badgeLabel}</span>
+          <h3 class="encounter-title">${escapeHtml(enc.title)}</h3>
+          <p class="encounter-desc">${escapeHtml(enc.desc)}</p>
+          ${actionsHtml}
+        </div>
+      `;
+    } else {
+      encounterHtml = `
+        <div class="card">
+          <p class="muted" style="margin-bottom: 10px;">
+            <strong>${escapeHtml(loc.name)}</strong> — ${escapeHtml(loc.desc)}
+          </p>
+          <button type="button" class="btn btn-accent btn-block" data-action="explore" ${state.runEnded ? 'disabled' : ''}>
+            🎲 Explorar (Rolar 1d6)
+          </button>
+        </div>
+      `;
+    }
+
+    el.innerHTML = `
+      <div class="card">
+        <div class="hud-grid">
+          <div class="stat-box">
+            <span class="stat-label">Vida</span>
+            <span class="stat-value stat-hp">${p.hp}/${p.maxHp}</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Ouro (GP)</span>
+            <span class="stat-value stat-gp">${p.gp}</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Bônus</span>
+            <span class="stat-value stat-bonus">+${wBonus} / -${aBonus}</span>
+          </div>
+        </div>
+        <div class="progress-wrap">
+          <div class="progress-label">
+            <span>Meta de Aposentadoria (${escapeHtml(p.name)})</span>
+            <span>${p.gp} / ${p.goalGp} GP (${pct}%)</span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+        </div>
+        ${canRetire ? `<button type="button" class="btn btn-success btn-block" style="margin-top:10px" data-action="retire">🏆 Aposentar-se com ${p.gp} GP</button>` : ''}
+        <div class="location-bar">
+          <span>📍 <strong>${escapeHtml(loc.name)}</strong>${p.exploreBonus > 0 ? ` • 🔦 +${p.exploreBonus}` : ''}${p.shieldActive > 0 ? ` • 🛡️ ${p.shieldActive}` : ''}${p.luckyCoinActive ? ' • 🪙 Sorte' : ''}</span>
+          <span class="badge badge-neutral">Turno ${state.turn}</span>
+        </div>
+      </div>
+
+      <div class="dice-stage">
+        <div id="active-die" class="die">${state.lastRoll.value ?? '•'}</div>
+        <div class="dice-info">
+          <p class="dice-result-line">${state.lastRoll.value ? `Última rolagem: ${state.lastRoll.value}` : 'Dado 1d6'}</p>
+          <p class="dice-detail">${escapeHtml(state.lastRoll.detail)}</p>
+        </div>
+      </div>
+
+      ${encounterHtml}
+
+      <div class="card">
+        <h3 class="card-title">Viajar para outro local</h3>
+        <div class="item-list">
+          ${locs.filter((l) => l.id !== loc.id).map((l) => `
+            <div class="item-row">
+              <div class="item-meta">
+                <p class="item-name">${escapeHtml(l.name)} <span class="badge badge-neutral">Nív. ${l.tier}</span></p>
+                <p class="item-desc">${escapeHtml(l.desc)}</p>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" data-action="travel" data-id="${escapeHtml(l.id)}">
+                ${l.travelCost} GP
+              </button>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderGearView() {
+    const el = document.getElementById('view-gear');
+    if (!el) return;
+    const weapon = state.equipment.weaponId ? getShopItem(state.equipment.weaponId) : null;
+    const armor = state.equipment.armorId ? getShopItem(state.equipment.armorId) : null;
+    const shop = getRuleset().shop || DEFAULT_RULESET.shop;
+
+    const invHtml = state.inventory.length === 0
+      ? `<p class="muted">Sua mochila está vazia. Visite a aba Loja para se equipar.</p>`
+      : state.inventory.map((entry) => {
+          const item = getShopItem(entry.id);
+          if (!item) return '';
+          return `
+            <div class="item-row">
+              <div class="item-meta">
+                <p class="item-name">${escapeHtml(item.name)} <span class="badge badge-neutral">x${entry.qty}</span></p>
+                <p class="item-desc">${escapeHtml(item.desc)}</p>
+              </div>
+              <button type="button" class="btn btn-accent btn-sm" data-action="use-item" data-id="${escapeHtml(item.id)}">Usar</button>
+            </div>
+          `;
+        }).join('');
+
+    const shopHtml = shop.map((item) => `
+      <div class="item-row">
+        <div class="item-meta">
+          <p class="item-name">${escapeHtml(item.name)} <span class="badge badge-neutral">${escapeHtml(item.type)}</span></p>
+          <p class="item-desc">${escapeHtml(item.desc)}</p>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="buy-item" data-id="${escapeHtml(item.id)}" ${state.player.gp < item.cost ? 'disabled' : ''}>
+          ${item.cost} GP
+        </button>
+      </div>
+    `).join('');
+
+    el.innerHTML = `
+      <div class="sub-tabs">
+        <button type="button" class="sub-tab ${state.gearTab === 'inventory' ? 'active' : ''}" data-action="set-gear-tab" data-value="inventory">🎒 Mochila</button>
+        <button type="button" class="sub-tab ${state.gearTab === 'shop' ? 'active' : ''}" data-action="set-gear-tab" data-value="shop">🛒 Loja (${state.player.gp} GP)</button>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Equipamento Ativo <span class="muted">sem empilhamento</span></h3>
+        <div class="field-row">
+          <div class="card-elevated">
+            <span class="stat-label">Arma</span>
+            <p class="item-name" style="margin-top:4px">${weapon ? `${escapeHtml(weapon.name)} (+${weapon.bonus})` : 'Nenhuma (+0)'}</p>
+          </div>
+          <div class="card-elevated">
+            <span class="stat-label">Armadura</span>
+            <p class="item-name" style="margin-top:4px">${armor ? `${escapeHtml(armor.name)} (-${armor.bonus})` : 'Nenhuma (-0)'}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">${state.gearTab === 'inventory' ? 'Itens na Mochila' : 'Mercador da Masmorra'}</h3>
+        <div class="item-list">
+          ${state.gearTab === 'inventory' ? invHtml : shopHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderJournalView() {
+    const el = document.getElementById('view-journal');
+    if (!el) return;
+    const s = state.stats;
+
+    el.innerHTML = `
+      <div class="card">
+        <h3 class="card-title">
+          <span>Estatísticas da Run (${escapeHtml(state.player.name)})</span>
+          <button type="button" class="btn btn-secondary btn-sm no-print" data-action="print-journal">🖨️ Imprimir / PDF</button>
+        </h3>
+        <div class="hud-grid">
+          <div class="stat-box">
+            <span class="stat-label">Vitórias</span>
+            <span class="stat-value">${s.enemiesDefeated}</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">GP Total</span>
+            <span class="stat-value stat-gp">${s.totalGpEarned}</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Maior Dado</span>
+            <span class="stat-value stat-bonus">${s.highestRoll || '—'}</span>
+          </div>
+        </div>
+        <p class="muted">Explorações: ${s.explorations} • Armadilhas acionadas: ${s.trapsTriggered} • Turno atual: ${state.turn}</p>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Diário Cronológico</h3>
+        <div class="item-list">
+          ${state.journal.length === 0
+            ? '<p class="muted">Nenhum evento registrado ainda.</p>'
+            : state.journal.map((j) => `
+              <div class="journal-entry">
+                <span class="journal-turn">T${j.turn}</span>
+                <div>
+                  <div>${escapeHtml(j.text)}</div>
+                  <div class="muted" style="font-size:11px">${escapeHtml(j.ts)}</div>
+                </div>
+              </div>
+            `).join('')
+          }
+        </div>
+      </div>
+    `;
+  }
+
+  function renderRulesView() {
+    const el = document.getElementById('view-rules');
+    if (!el) return;
+    const hasPin = Boolean(state.security && state.security.pinHash);
+    const rulesJson = escapeHtml(JSON.stringify(getRuleset(), null, 2));
+
+    el.innerHTML = `
+      <div class="card">
+        <h3 class="card-title">Guia Rápido de Regras</h3>
+        <ul class="rules-list">
+          <li><strong>Exploração:</strong> role 1d6 no local atual para gerar um encontro (monstro, armadilha, tesouro, evento ou santuário).</li>
+          <li><strong>Combate:</strong> role 1d6 + maior bônus de arma (sem empilhar). Se superar o valor-alvo, acerta; senão, sofre dano reduzido pela maior armadura.</li>
+          <li><strong>Aposentadoria:</strong> ao atingir a meta de GP, você pode se aposentar e encerrar a run com vitória.</li>
+          <li><strong>Aviso:</strong> o pacote embutido é um <em>ruleset aberto e compatível</em> com o loop de Korg para permitir jogar imediatamente sem cartas físicas.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Segurança Local (PIN)</h3>
+        <p class="muted" style="margin-bottom:10px;">
+          Status: <strong>${hasPin ? 'Ativo (SHA-256)' : 'Desativado'}</strong>
+        </p>
+        <div class="field-row" style="margin-bottom:8px;">
+          <input type="password" id="new-pin-input" maxlength="4" inputmode="numeric" placeholder="PIN de 4 dígitos" />
+          <button type="button" class="btn btn-accent" data-action="save-pin">Definir PIN</button>
+        </div>
+        ${hasPin ? `<button type="button" class="btn btn-danger btn-sm" data-action="remove-pin">Remover PIN</button>` : ''}
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Backup & Privacidade (AES-GCM 256-bit)</h3>
+        <p class="muted" style="margin-bottom:10px;">Todos os dados ficam 100% no seu navegador. Exporte em JSON puro ou criptografado ponta a ponta com senha.</p>
+        <input type="password" id="backup-password" placeholder="Senha para criptografar/descriptografar (opcional)" style="margin-bottom:8px;" />
+        <div class="btn-row" style="margin-bottom:8px;">
+          <button type="button" class="btn btn-secondary btn-sm" data-action="export-json">Exportar JSON</button>
+          <button type="button" class="btn btn-accent btn-sm" data-action="export-encrypted">Exportar AES-GCM</button>
+        </div>
+        <label class="btn btn-secondary btn-block btn-sm" style="cursor:pointer;">
+          📥 Importar Backup (JSON ou AES-GCM)
+          <input type="file" id="import-backup-file" accept=".json,application/json" style="display:none;" />
+        </label>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Pacote de Locais & Encontros (JSON)</h3>
+        <textarea id="ruleset-editor" spellcheck="false">${rulesJson}</textarea>
+        <div class="btn-row" style="margin-top:8px;">
+          <button type="button" class="btn btn-accent btn-sm" data-action="apply-ruleset">Aplicar Pacote</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="reset-ruleset">Restaurar Padrão</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Gerenciar Partida</h3>
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary" data-action="open-onboarding">Nova Run</button>
+          <button type="button" class="btn btn-danger" data-action="hard-reset">Resetar Tudo</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderAll() {
+    const views = [
+      ['play', renderPlayView],
+      ['gear', renderGearView],
+      ['journal', renderJournalView],
+      ['rules', renderRulesView]
+    ];
+
+    for (const [name, fn] of views) {
+      const sec = document.getElementById(`view-${name}`);
+      if (sec) sec.classList.toggle('active', state.activeView === name);
+      try {
+        fn();
+      } catch (err) {
+        showRuntimeError(`Erro ao renderizar aba "${name}": ${err.message}`);
+      }
+    }
+
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.view === state.activeView);
+    });
+
+    const lockBtn = document.getElementById('header-lock-btn');
+    if (lockBtn) {
+      lockBtn.style.display = state.security && state.security.pinHash ? 'inline-flex' : 'none';
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // =========================================================================
+  // OVERLAYS
+  // =========================================================================
+  function openOverlay(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('active');
+  }
+
+  function closeOverlay(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('active');
+  }
+
+  function openEndRunModal() {
+    const box = document.getElementById('endrun-content');
+    if (!box) return;
+    const isWin = state.runEnded === 'retired';
+    box.innerHTML = `
+      <div class="modal-center" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:40px">${isWin ? '🏆' : '💀'}</div>
+        <h2>${isWin ? 'Aposentadoria Lendária!' : 'Fim de Jogo'}</h2>
+        <p class="muted">
+          ${isWin
+            ? `${escapeHtml(state.player.name)} sobreviveu às masmorras e se aposentou com ${state.player.gp} GP!`
+            : `${escapeHtml(state.player.name)} caiu em ${escapeHtml(getLocation().name)} no turno ${state.turn}.`
+          }
+        </p>
+        <div class="hud-grid" style="width:100%">
+          <div class="stat-box"><span class="stat-label">Vitórias</span><span class="stat-value">${state.stats.enemiesDefeated}</span></div>
+          <div class="stat-box"><span class="stat-label">GP Total</span><span class="stat-value stat-gp">${state.stats.totalGpEarned}</span></div>
+          <div class="stat-box"><span class="stat-label">Turnos</span><span class="stat-value">${state.turn}</span></div>
+        </div>
+        <button type="button" class="btn btn-accent btn-block" data-action="open-onboarding">Iniciar Nova Run</button>
+        <button type="button" class="btn btn-secondary btn-block" data-action="close-endrun">Ver Diário</button>
+      </div>
+    `;
+    openOverlay('endrun-overlay');
+  }
+
+  function updatePinDots() {
+    const dots = document.querySelectorAll('#pin-dots span');
+    dots.forEach((d, idx) => d.classList.toggle('filled', idx < pinBuffer.length));
+  }
+
+  async function submitPinDigit(digit) {
+    if (pinBuffer.length >= 4) return;
+    pinBuffer += digit;
+    updatePinDots();
+    const errEl = document.getElementById('pin-error');
+    if (errEl) errEl.textContent = '';
+
+    if (pinBuffer.length === 4) {
+      const h = await sha256(pinBuffer);
+      if (h === state.security.pinHash) {
+        appLocked = false;
+        pinBuffer = '';
+        updatePinDots();
+        closeOverlay('pin-overlay');
+        showToast('Desbloqueado!');
+      } else {
+        if (errEl) errEl.textContent = 'PIN incorreto.';
+        pinBuffer = '';
+        setTimeout(updatePinDots, 180);
+      }
+    }
+  }
+
+  function downloadFile(content, filename) {
+    const blob = new Blob([content], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // =========================================================================
+  // DELEGAÇÃO CENTRALIZADA DE EVENTOS
+  // =========================================================================
+  document.addEventListener('click', async (event) => {
+    const navBtn = event.target.closest('[data-view]');
+    if (navBtn) {
+      state.activeView = navBtn.dataset.view;
+      persistState();
+      renderAll();
+      return;
+    }
+
+    const actionEl = event.target.closest('[data-action]');
+    if (!actionEl) return;
+
+    const action = actionEl.dataset.action;
+    try {
+      switch (action) {
+        case 'explore': exploreLocation(); break;
+        case 'attack': attackMonster(); break;
+        case 'resolve-trap': resolveTrap(); break;
+        case 'resolve-simple': resolveSimpleEncounter(); break;
+        case 'flee': fleeCombat(); break;
+        case 'dismiss-encounter': dismissEncounter(); break;
+        case 'buy-item': buyItem(actionEl.dataset.id); break;
+        case 'use-item': useInventoryItem(actionEl.dataset.id); break;
+        case 'travel': travelTo(actionEl.dataset.id); break;
+        case 'retire': retireHero(); break;
+        case 'set-gear-tab':
+          state.gearTab = actionEl.dataset.value;
+          persistState();
+          renderGearView();
+          break;
+        case 'print-journal':
+          window.print();
+          break;
+        case 'open-onboarding':
+          closeOverlay('endrun-overlay');
+          openOverlay('onboarding-overlay');
+          break;
+        case 'close-endrun':
+          closeOverlay('endrun-overlay');
+          state.activeView = 'journal';
+          renderAll();
+          break;
+        case 'reload-app':
+          window.location.reload();
+          break;
+        case 'hard-reset':
+          if (confirm('Isso apagará todo o progresso salvo localmente. Continuar?')) {
+            localStorage.removeItem(STORAGE_KEY);
+            window.location.reload();
+          }
+          break;
+        case 'lock-app':
+          if (state.security.pinHash) {
+            appLocked = true;
+            pinBuffer = '';
+            updatePinDots();
+            openOverlay('pin-overlay');
+          }
+          break;
+        case 'pin-digit':
+          await submitPinDigit(actionEl.dataset.value);
+          break;
+        case 'pin-clear':
+          pinBuffer = '';
+          updatePinDots();
+          break;
+        case 'pin-back':
+          pinBuffer = pinBuffer.slice(0, -1);
+          updatePinDots();
+          break;
+        case 'save-pin': {
+          const val = (document.getElementById('new-pin-input')?.value || '').trim();
+          if (!/^\d{4}$/.test(val)) {
+            showToast('O PIN deve ter exatamente 4 dígitos.');
+            return;
+          }
+          state.security.pinHash = await sha256(val);
+          persistState();
+          showToast('PIN configurado com sucesso!');
+          renderAll();
+          break;
+        }
+        case 'remove-pin':
+          state.security.pinHash = null;
+          appLocked = false;
+          persistState();
+          showToast('PIN removido.');
+          renderAll();
+          break;
+        case 'export-json':
+          downloadFile(JSON.stringify(state, null, 2), `korg-play-backup-${Date.now()}.json`);
+          showToast('Backup JSON baixado!');
+          break;
+        case 'export-encrypted': {
+          const pwd = document.getElementById('backup-password')?.value || '';
+          if (pwd.length < 4) {
+            showToast('Digite uma senha (mín. 4 caracteres) para criptografar.');
+            return;
+          }
+          const enc = await encryptBackup(JSON.stringify(state), pwd);
+          downloadFile(enc, `korg-play-backup-enc-${Date.now()}.json`);
+          showToast('Backup AES-GCM baixado!');
+          break;
+        }
+        case 'apply-ruleset': {
+          const raw = document.getElementById('ruleset-editor')?.value || '';
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed.locations) || !Array.isArray(parsed.shop)) {
+            throw new Error('JSON precisa conter arrays "locations" e "shop".');
+          }
+          state.customRuleset = parsed;
+          if (!parsed.locations.some((l) => l.id === state.player.locationId)) {
+            state.player.locationId = parsed.locations[0].id;
+          }
+          persistState();
+          showToast('Pacote customizado aplicado!');
+          renderAll();
+          break;
+        }
+        case 'reset-ruleset':
+          state.customRuleset = null;
+          persistState();
+          showToast('Pacote padrão restaurado.');
+          renderAll();
+          break;
+      }
+    } catch (err) {
+      showToast(`Erro: ${err.message}`);
+    }
+  });
+
+  document.addEventListener('change', async (event) => {
+    if (event.target && event.target.id === 'import-backup-file') {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        let dataStr = text;
+        if (text.includes('korgplay-encrypted-v1')) {
+          const pwd = document.getElementById('backup-password')?.value || prompt('Digite a senha do backup criptografado:');
+          if (!pwd) return;
+          dataStr = await decryptBackup(text, pwd);
+        }
+        const parsed = JSON.parse(dataStr);
+        state = mergeDefaults(parsed, createDefaultState());
+        persistState();
+        showToast('Backup importado com sucesso!');
+        renderAll();
+      } catch (err) {
+        showToast(`Falha ao importar: ${err.message}`);
+      } finally {
+        event.target.value = '';
+      }
+    }
+  });
+
+  document.getElementById('onboarding-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    startNewRun({
+      name: document.getElementById('ob-name')?.value,
+      hp: document.getElementById('ob-hp')?.value,
+      goal: document.getElementById('ob-goal')?.value,
+      mode: document.getElementById('ob-ruleset')?.value
+    });
+  });
+
+  // =========================================================================
+  // PWA: INSTALL PROMPT & SERVICE WORKER
+  // =========================================================================
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstallPrompt = event;
+    const btn = document.getElementById('install-btn');
+    if (btn) btn.style.display = 'inline-flex';
+  });
+
+  document.getElementById('install-btn')?.addEventListener('click', async () => {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    const { outcome } = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    if (outcome === 'accepted') {
+      const btn = document.getElementById('install-btn');
+      if (btn) btn.style.display = 'none';
+      showToast('Korg Play instalado!');
+    }
+  });
+
+  window.addEventListener('load', () => {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .register('./sw.js')
+        .then((reg) => {
+          reg.update();
+        })
+        .catch(() => {});
+    }
+  });
+
+  window.addEventListener('error', (event) => {
+    showRuntimeError(event.message || 'Exceção de script.');
+  });
+
+  // =========================================================================
+  // INICIALIZAÇÃO
+  // =========================================================================
+  renderAll();
+  if (appLocked) {
+    openOverlay('pin-overlay');
+  } else if (!state.onboarded) {
+    openOverlay('onboarding-overlay');
+  }
+})();
