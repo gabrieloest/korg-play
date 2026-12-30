@@ -251,7 +251,7 @@ button {
   gap: 8px;
 }
 
-.btn-row > .btn {
+.btn-row>.btn {
   flex: 1 1 calc(50% - 4px);
 }
 
@@ -289,9 +289,11 @@ button {
 .stat-hp {
   color: #f87171;
 }
+
 .stat-gp {
   color: var(--accent);
 }
+
 .stat-bonus {
   color: #38bdf8;
 }
@@ -350,22 +352,27 @@ button {
   background: var(--danger-soft);
   color: #fca5a5;
 }
+
 .badge-trap {
   background: rgba(249, 115, 22, 0.18);
   color: #fdba74;
 }
+
 .badge-treasure {
   background: var(--accent-soft);
   color: #fcd34d;
 }
+
 .badge-event {
   background: var(--info-soft);
   color: #7dd3fc;
 }
+
 .badge-shrine {
   background: var(--success-soft);
   color: #6ee7b7;
 }
+
 .badge-neutral {
   background: var(--elevation);
   color: var(--text-muted);
@@ -407,15 +414,19 @@ button {
   0% {
     transform: rotate(0deg) scale(1);
   }
+
   25% {
     transform: rotate(-18deg) scale(1.12);
   }
+
   50% {
     transform: rotate(18deg) scale(0.95);
   }
+
   75% {
     transform: rotate(-8deg) scale(1.06);
   }
+
   100% {
     transform: rotate(0deg) scale(1);
   }
@@ -446,15 +457,19 @@ button {
 .encounter-card.type-monster {
   border-left-color: var(--danger);
 }
+
 .encounter-card.type-trap {
   border-left-color: #f97316;
 }
+
 .encounter-card.type-treasure {
   border-left-color: var(--accent);
 }
+
 .encounter-card.type-shrine {
   border-left-color: var(--success);
 }
+
 .encounter-card.type-event {
   border-left-color: var(--info);
 }
@@ -825,6 +840,7 @@ textarea {
 
 /* Print / Relatório PDF Limpo */
 @media print {
+
   body,
   html {
     background: #fff !important;
@@ -1032,10 +1048,12 @@ textarea {
     transform: scale(1);
     box-shadow: 0 0 0 rgba(245, 158, 11, 0);
   }
+
   45% {
     transform: scale(1.18);
     box-shadow: 0 0 12px rgba(245, 158, 11, 0.55);
   }
+
   100% {
     transform: scale(1);
     box-shadow: 0 0 0 rgba(245, 158, 11, 0);
@@ -1171,14 +1189,17 @@ textarea {
     opacity: 0;
     transform: translate(-50%, -40%) scale(0.85);
   }
+
   15% {
     opacity: 1;
     transform: translate(-50%, -50%) scale(1.05);
   }
+
   75% {
     opacity: 1;
     transform: translate(-50%, -58%) scale(1);
   }
+
   100% {
     opacity: 0;
     transform: translate(-50%, -70%) scale(0.95);
@@ -1257,4 +1278,130 @@ textarea {
 .combat-actions .btn {
   flex: 1;
   min-height: 48px;
+}
+
+/* =========================================================================
+   MAPA VISUAL DA MASMORRA (ROTA POR TIER)
+   ========================================================================= */
+.world-map {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 6px 0;
+}
+
+.map-node-town {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #1c1c22;
+  border: 1px solid #26262f;
+  border-radius: 10px;
+  color: #f4f4f5;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+}
+
+.map-node-town.current {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35), 0 0 14px rgba(245, 158, 11, 0.16);
+}
+
+.map-node-town:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.map-connector {
+  position: relative;
+  height: 18px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.map-connector::before {
+  content: '';
+  width: 2px;
+  height: 100%;
+  background: #26262f;
+}
+
+.map-tier-label {
+  position: absolute;
+  background: #121216;
+  color: #a1a1aa;
+  border: 1px solid #26262f;
+  border-radius: 99px;
+  padding: 1px 8px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.map-tier-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.map-node {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px;
+  background: #1c1c22;
+  border: 1px solid #26262f;
+  border-radius: 10px;
+  color: #f4f4f5;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.15s ease, transform 0.1s ease;
+}
+
+.map-node:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.map-node.current {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35), 0 0 14px rgba(245, 158, 11, 0.16);
+}
+
+.map-node.cleared {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.06);
+  opacity: 0.78;
+}
+
+.map-node:disabled {
+  cursor: default;
+}
+
+.map-node-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.map-node-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.map-node-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  color: #a1a1aa;
 }

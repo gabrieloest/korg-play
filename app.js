@@ -2376,6 +2376,86 @@
     renderAll();
   }
 
+  function renderWorldMapHtml() {
+    const locs = getRuleset().locations || DEFAULT_RULESET.locations;
+    const p = state.player;
+    const townCost = getTownTravelCost();
+    const tiers = [1, 2, 3, 4];
+
+    const townNodeHtml = `
+    <button
+      type="button"
+      class="map-node-town ${state.inTown ? "current" : ""}"
+      data-action="travel-town"
+      ${state.inTown || state.runEnded ? "disabled" : ""}
+    >
+      <div>
+        <div class="map-node-name">🏘️ Taverna / Cidade</div>
+        <div class="muted" style="font-size:11px;">Loja, Rumores e Contratos</div>
+      </div>
+      <span class="badge ${state.inTown ? "badge-treasure" : "badge-neutral"}">
+        ${state.inTown ? "VOCÊ" : `${townCost} GP`}
+      </span>
+    </button>
+  `;
+
+    const tiersHtml = tiers
+      .map((tier) => {
+        const tierLocs = locs.filter((l) => (l.tier || 1) === tier);
+        if (tierLocs.length === 0) return "";
+        return `
+      <div class="map-connector">
+        <span class="map-tier-label">Tier ${tier} • Retorno ${tier * 4} GP</span>
+      </div>
+      <div class="map-tier-row">
+        ${tierLocs
+          .map((l) => {
+            const isCurrent = !state.inTown && l.id === p.locationId;
+            const isCleared = (p.trophies || []).includes(l.id);
+            const maxDepth = MAX_DEPTH_BY_TIER[l.tier] || 1;
+            const badgeTxt = isCurrent
+              ? "VOCÊ"
+              : isCleared
+                ? "👑 Limpo"
+                : `${l.travelCost} GP`;
+            return `
+            <button
+              type="button"
+              class="map-node ${isCurrent ? "current" : ""} ${isCleared ? "cleared" : ""}"
+              data-action="travel"
+              data-id="${escapeHtml(l.id)}"
+              ${isCurrent || isCleared || state.runEnded ? "disabled" : ""}
+            >
+              <div class="map-node-top">
+                <span class="map-node-name">${escapeHtml(l.name)}</span>
+              </div>
+              <div class="map-node-sub">
+                <span>${maxDepth} ${maxDepth === 1 ? "andar" : "andares"}</span>
+                <span class="badge ${isCurrent || isCleared ? "badge-treasure" : "badge-neutral"}" style="font-size:10px;padding:2px 6px;">${badgeTxt}</span>
+              </div>
+            </button>
+          `;
+          })
+          .join("")}
+      </div>
+    `;
+      })
+      .join("");
+
+    return `
+    <div class="card">
+      <h3 class="card-title">
+        <span>🗺️ Mapa das Masmorras</span>
+        <span class="badge badge-neutral">${(p.trophies || []).length}/8 limpos</span>
+      </h3>
+      <div class="world-map">
+        ${townNodeHtml}
+        ${tiersHtml}
+      </div>
+    </div>
+  `;
+  }
+
   // =========================================================================
   // RENDERIZAÇÃO — NO-SCROLL COMBAT
   // =========================================================================
@@ -2621,33 +2701,7 @@
 
       ${mainAreaHtml}
 
-      ${
-        showTravelList
-          ? `
-        <div class="card">
-          <h3 class="card-title">${state.inTown ? "Partir para uma Masmorra" : "Viajar para outro local"}</h3>
-          <div class="item-list">
-            ${destinations
-              .map((l) => {
-                const won = (p.trophies || []).includes(l.id);
-                return `
-                <div class="item-row">
-                  <div class="item-meta">
-                    <p class="item-name">${escapeHtml(l.name)} <span class="badge badge-neutral">Nív. ${l.tier}</span>${won ? ' <span class="badge badge-treasure">👑 Limpo</span>' : ""}</p>
-                    <p class="item-desc">${escapeHtml(l.desc)}</p>
-                  </div>
-                  <button type="button" class="btn btn-secondary btn-sm" data-action="travel" data-id="${escapeHtml(l.id)}" ${won ? "disabled" : ""}>
-                    ${won ? "Limpo" : `${l.travelCost} GP`}
-                  </button>
-                </div>
-              `;
-              })
-              .join("")}
-          </div>
-        </div>
-      `
-          : ""
-      }
+      ${showTravelList ? renderWorldMapHtml() : ""}
     `;
   }
 
