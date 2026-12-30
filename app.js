@@ -1278,6 +1278,24 @@
     }, 1150);
   }
 
+  function haptic(pattern = 25) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(pattern);
+    } catch {
+      /* ignora em browsers sem suporte */
+    }
+  }
+
+  function triggerHitShake() {
+    requestAnimationFrame(() => {
+      const card = document.querySelector(".encounter-card");
+      if (!card) return;
+      card.classList.remove("hit-shake");
+      void card.offsetWidth;
+      card.classList.add("hit-shake");
+    });
+  }
+
   function persistState() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -1373,16 +1391,35 @@
     }
   }
 
+  let dieAnimTimer = null;
+
   function animateDie(value, total, detail) {
     state.lastRoll = { value, total, detail };
     if (value > state.stats.highestRoll) state.stats.highestRoll = value;
     playSfx("dice");
-    const dieEl = document.getElementById("active-die");
-    if (dieEl) {
-      dieEl.classList.remove("rolling");
+    haptic(15);
+
+    // Espera o próximo frame para pegar o novo #active-die após o render
+    requestAnimationFrame(() => {
+      const dieEl = document.getElementById("active-die");
+      if (!dieEl) return;
+
+      clearInterval(dieAnimTimer);
+      dieEl.classList.remove("tumble");
       void dieEl.offsetWidth;
-      dieEl.classList.add("rolling");
-    }
+      dieEl.classList.add("tumble");
+
+      let ticks = 0;
+      dieAnimTimer = setInterval(() => {
+        ticks += 1;
+        if (ticks >= 6) {
+          clearInterval(dieAnimTimer);
+          dieEl.textContent = value;
+          return;
+        }
+        dieEl.textContent = Math.floor(Math.random() * 6) + 1;
+      }, 45);
+    });
   }
 
   function addInventory(itemId, qty = 1) {
@@ -1471,6 +1508,7 @@
 
     state.player.hp = Math.max(0, state.player.hp - dmg);
     playSfx("damage");
+    haptic([60, 30, 60]);
     showCombatFlash(`-${dmg} HP`, "danger");
     addJournal(
       `Sofreu ${dmg} de dano de ${sourceLabel}${absorbedNote}.`,
@@ -1976,6 +2014,8 @@
     }
 
     playSfx(wasCrit ? "crit" : "hit");
+    haptic(wasCrit ? [35, 40, 60] : 30);
+    triggerHitShake();
     showCombatFlash(wasCrit ? `CRÍTICO! -${dmg}` : `-${dmg} HP!`, "success");
 
     enc.awaitingDamage = false;

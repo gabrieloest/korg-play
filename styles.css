@@ -474,6 +474,18 @@ button {
   border-left-color: var(--info);
 }
 
+.encounter-card.hit-shake {
+  animation: korgHitShake 0.28s ease;
+}
+
+@keyframes korgHitShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
 .encounter-title {
   margin: 8px 0 4px;
   font-size: 18px;
@@ -1041,6 +1053,33 @@ textarea {
 
 .dice-box-sm.rolling {
   animation: korgDiePulse 0.35s ease;
+}
+
+.dice-box-sm.tumble {
+  animation: korgDiceTumble 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.55);
+}
+
+@keyframes korgDiceTumble {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+
+  25% {
+    transform: rotate(-18deg) scale(1.22);
+  }
+
+  50% {
+    transform: rotate(18deg) scale(1.12);
+  }
+
+  75% {
+    transform: rotate(-8deg) scale(1.18);
+  }
+
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
 }
 
 @keyframes korgDiePulse {
