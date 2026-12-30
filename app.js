@@ -1675,7 +1675,13 @@
 
   function attackMonster() {
     const enc = state.encounter;
-    if (!enc || enc.type !== "monster" || enc.resolved || state.runEnded)
+    if (
+      !enc ||
+      enc.type !== "monster" ||
+      enc.resolved ||
+      enc.awaitingDamage ||
+      state.runEnded
+    )
       return;
 
     const raw = roll1d6();
@@ -1698,63 +1704,23 @@
     }
 
     if (hit) {
-      const dmgRoll = roll1d6();
-      const wDmg = getWeaponDmgBonus();
-      let dmg = dmgRoll + wDmg;
-      let critTxt = "";
-
-      if (raw === 6) {
-        dmg += 2;
-        critTxt += " [CRÍTICO +2!]";
-        if (state.player.traitId === "scarred") {
-          dmg += 2;
-          critTxt += " [Cicatriz +2!]";
-        }
-      }
-
-      enc.currentHp = Math.max(0, enc.currentHp - dmg);
+      enc.awaitingDamage = true;
+      enc.lastHitRoll = raw;
+      enc.lastHitTotal = total;
+      enc.lastHitCrit = raw === 6;
       const coinTxt = usedCoin ? " [Moeda da Sorte!]" : "";
+      const critTxt = raw === 6 ? " [CRÍTICO!]" : "";
 
       animateDie(
-        dmgRoll,
+        raw,
         total,
-        `Acerto: ${raw}+${wBonus}=${total} vs ${target}${coinTxt} • Dano: d6(${dmgRoll})+${wDmg}=${dmg}${critTxt}`,
+        `Acerto! ${raw}+${wBonus}=${total} vs ${target}${coinTxt}${critTxt} — role o dano!`,
       );
       addJournal(
-        `Ataque em ${enc.title}: Acerto (${raw}+${wBonus}=${total} vs ${target}) → Dano d6(${dmgRoll})+${wDmg}=${dmg}${coinTxt}${critTxt}.`,
+        `Acertou ${enc.title} (${raw}+${wBonus}=${total} vs ${target})${coinTxt}${critTxt}.`,
         "success",
       );
-
-      if (enc.currentHp <= 0) {
-        enc.resolved = true;
-        const loot = gainGp(enc.gp || 10, false);
-        const xpGain = enc.xp || 15;
-        state.stats.enemiesDefeated += 1;
-        progressBounty("kills");
-
-        if (enc.isBoss) {
-          state.stats.bossesDefeated += 1;
-          progressBounty("bosses");
-          if (!state.player.trophies.includes(state.player.locationId)) {
-            state.player.trophies.push(state.player.locationId);
-          }
-          addJournal(
-            `🏆 CHEFE DERROTADO: ${enc.title}! Troféu conquistado (+${loot} GP, +${xpGain} XP).`,
-            "treasure",
-          );
-          showToast(`Chefe derrotado! Troféu + ${loot} GP!`);
-        } else {
-          if (!state.player.locKills) state.player.locKills = {};
-          state.player.locKills[state.player.locationId] =
-            (state.player.locKills[state.player.locationId] || 0) + 1;
-          addJournal(
-            `Vitória sobre ${enc.title}! Saqueou +${loot} GP e +${xpGain} XP.`,
-            "treasure",
-          );
-          showToast(`Vitória! +${loot} GP • +${xpGain} XP`);
-        }
-        gainXp(xpGain);
-      }
+      showToast("Acertou! Clique em Rolar Dano.");
     } else {
       const fumble = raw === 1 ? 1 : 0;
       const fumbleTxt = fumble ? " [FALHA CRÍTICA +1]" : "";
@@ -1772,6 +1738,80 @@
         "danger",
       );
       applyDamage(rawEnemyDmg, enc.title);
+    }
+
+    persistState();
+    renderAll();
+  }
+
+  function rollDamage() {
+    const enc = state.encounter;
+    if (
+      !enc ||
+      enc.type !== "monster" ||
+      enc.resolved ||
+      !enc.awaitingDamage ||
+      state.runEnded
+    )
+      return;
+
+    const dmgRoll = roll1d6();
+    const wDmg = getWeaponDmgBonus();
+    let dmg = dmgRoll + wDmg;
+    let critTxt = "";
+
+    if (enc.lastHitCrit) {
+      dmg += 2;
+      critTxt += " [CRÍTICO +2!]";
+      if (state.player.traitId === "scarred") {
+        dmg += 2;
+        critTxt += " [Cicatriz +2!]";
+      }
+    }
+
+    enc.awaitingDamage = false;
+    enc.lastHitCrit = false;
+    enc.currentHp = Math.max(0, enc.currentHp - dmg);
+
+    animateDie(
+      dmgRoll,
+      dmg,
+      `Dano em ${enc.title}: d6(${dmgRoll})+${wDmg}=${dmg}${critTxt}`,
+    );
+    addJournal(
+      `Causou ${dmg} de dano em ${enc.title} (d6(${dmgRoll})+${wDmg})${critTxt}.`,
+      "success",
+    );
+
+    if (enc.currentHp <= 0) {
+      enc.resolved = true;
+      const loot = gainGp(enc.gp || 10, false);
+      const xpGain = enc.xp || 15;
+      state.stats.enemiesDefeated += 1;
+      progressBounty("kills");
+
+      if (enc.isBoss) {
+        state.stats.bossesDefeated += 1;
+        progressBounty("bosses");
+        if (!state.player.trophies.includes(state.player.locationId)) {
+          state.player.trophies.push(state.player.locationId);
+        }
+        addJournal(
+          `🏆 CHEFE DERROTADO: ${enc.title}! Troféu conquistado (+${loot} GP, +${xpGain} XP).`,
+          "treasure",
+        );
+        showToast(`Chefe derrotado! Troféu + ${loot} GP!`);
+      } else {
+        if (!state.player.locKills) state.player.locKills = {};
+        state.player.locKills[state.player.locationId] =
+          (state.player.locKills[state.player.locationId] || 0) + 1;
+        addJournal(
+          `Vitória sobre ${enc.title}! Saqueou +${loot} GP e +${xpGain} XP.`,
+          "treasure",
+        );
+        showToast(`Vitória! +${loot} GP • +${xpGain} XP`);
+      }
+      gainXp(xpGain);
     }
 
     persistState();
@@ -2139,8 +2179,12 @@
               <span class="enemy-chip">🪙 Saque: ${enc.gp} GP</span>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-accent" data-action="attack">Atacar (d6+${wBonus} / d6+${wDmg})</button>
-              <button type="button" class="btn btn-secondary" data-action="flee">Recuar</button>
+              ${
+                enc.awaitingDamage
+                  ? `<button type="button" class="btn btn-accent" data-action="roll-damage">🎲 Rolar Dano (d6+${wDmg})</button>`
+                  : `<button type="button" class="btn btn-accent" data-action="attack">Atacar (d6+${wBonus})</button>`
+              }
+              <button type="button" class="btn btn-secondary" data-action="flee" ${enc.awaitingDamage ? "disabled" : ""}>Recuar</button>
             </div>
           `;
         } else if (enc.type === "trap") {
@@ -2705,6 +2749,9 @@
           break;
         case "attack":
           attackMonster();
+          break;
+        case "roll-damage":
+          rollDamage();
           break;
         case "resolve-trap":
           resolveTrap();
