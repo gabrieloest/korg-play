@@ -12,28 +12,38 @@
 </head>
 
 <body>
-  <!-- Camadas fixas de feedback tátil ("Juice") -->
   <div id="fx-vignette" aria-hidden="true"></div>
   <div id="fx-toast" aria-live="polite"></div>
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <!-- Banner de erro em tempo de execução (fallback seguro) -->
   <div id="runtime-error-box" class="runtime-error-box" style="display:none;">
     <strong>Erro:</strong> <span id="runtime-error-msg"></span>
     <button type="button" class="btn btn-secondary btn-sm" data-action="reload-app">Recarregar</button>
   </div>
 
-  <!-- Cabeçalho Compacto -->
   <header class="app-header">
-    <span class="app-brand">⚔️ Korg Play</span>
+    <span class="app-brand">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+        stroke-linejoin="round">
+        <path d="M14.5 17.5 3 6V3h3l11.5 11.5" />
+        <path d="M13 19l6-6" />
+        <path d="M16 16l4 4" />
+        <path d="M19 21l2-2" />
+      </svg>
+      Korg Play
+    </span>
     <div class="header-actions">
       <button type="button" id="install-btn" class="btn btn-secondary btn-sm" style="display:none;">Instalar</button>
       <button type="button" id="header-lock-btn" class="btn btn-secondary btn-sm" data-action="lock-app"
-        style="display:none;">🔒</button>
+        style="display:none;" aria-label="Bloquear app">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="4" y="11" width="16" height="10" rx="2" />
+          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </svg>
+      </button>
     </div>
   </header>
 
-  <!-- Área Principal -->
   <main class="app-main">
     <section id="view-play" class="view active" aria-label="Jogar"></section>
     <section id="view-gear" class="view" aria-label="Mochila e Loja"></section>
@@ -41,27 +51,56 @@
     <section id="view-rules" class="view" aria-label="Dados e Bestiário"></section>
   </main>
 
-  <!-- Barra de Navegação Inferior Fixa -->
   <nav class="bottom-nav" aria-label="Navegação principal">
     <button type="button" class="nav-btn active" data-view="play">
-      <span class="nav-icon">⚔️</span>
+      <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14.5 17.5 3 6V3h3l11.5 11.5" />
+        <path d="M13 19l6-6" />
+        <path d="M16 16l4 4" />
+      </svg>
       <span>Jogar</span>
     </button>
     <button type="button" class="nav-btn" data-view="gear">
-      <span class="nav-icon">🎒</span>
+      <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 7h12l1 13H5L6 7z" />
+        <path d="M9 7a3 3 0 0 1 6 0" />
+        <path d="M10 12h4" />
+      </svg>
       <span>Loja</span>
     </button>
     <button type="button" class="nav-btn" data-view="journal">
-      <span class="nav-icon">📜</span>
+      <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M8 6h13M8 12h13M8 18h13" />
+        <path d="M3 6h.01M3 12h.01M3 18h.01" />
+      </svg>
       <span>Diário</span>
     </button>
     <button type="button" class="nav-btn" data-view="rules">
-      <span class="nav-icon">⚙️</span>
+      <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3" />
+        <path
+          d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+      </svg>
       <span>Dados</span>
     </button>
   </nav>
 
-  <!-- Overlay: Onboarding Visual (Nova Run) -->
+  <!-- Overlay: Mapa das Masmorras -->
+  <div id="map-overlay" class="overlay" role="dialog" aria-modal="true" aria-label="Mapa das Masmorras">
+    <div class="modal-card map-modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h2 style="margin:0;font-size:1rem;color:var(--gold-polished);">Mapa das Masmorras</h2>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="close-map">Fechar</button>
+      </div>
+      <div id="map-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Overlay: Onboarding Visual -->
   <div id="onboarding-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="ob-title">
     <div class="modal-card">
       <h2 id="ob-title" style="margin:0 0 4px 0;">Nova Jornada</h2>
@@ -124,7 +163,7 @@
     <div id="levelup-content" class="modal-card"></div>
   </div>
 
-  <!-- Overlay: Fim de Run / Modais de Confirmação -->
+  <!-- Overlay: Fim de Run / Confirmações -->
   <div id="endrun-overlay" class="overlay" role="dialog" aria-modal="true">
     <div id="endrun-content" class="modal-card"></div>
   </div>
@@ -132,7 +171,7 @@
   <!-- Overlay: Bloqueio por PIN -->
   <div id="pin-overlay" class="overlay" role="dialog" aria-modal="true">
     <div class="modal-card modal-center">
-      <h2>🔒 Korg Play Bloqueado</h2>
+      <h2>Korg Play Bloqueado</h2>
       <p class="muted">Digite seu PIN de 4 dígitos para continuar.</p>
       <div id="pin-dots" class="pin-dots">
         <span></span><span></span><span></span><span></span>
@@ -150,7 +189,7 @@
         <button type="button" class="btn btn-secondary" data-action="pin-digit" data-value="9">9</button>
         <button type="button" class="btn btn-secondary" data-action="pin-clear">C</button>
         <button type="button" class="btn btn-secondary" data-action="pin-digit" data-value="0">0</button>
-        <button type="button" class="btn btn-secondary" data-action="pin-back">⌫</button>
+        <button type="button" class="btn btn-secondary" data-action="pin-back">←</button>
       </div>
     </div>
   </div>
