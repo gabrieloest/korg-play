@@ -2337,6 +2337,8 @@
     const hpRatio = p.hp / Math.max(1, p.maxHp);
     const portraitClass =
       hpRatio <= 0.3 ? "critical" : hpRatio <= 0.6 ? "injured" : "";
+    const portraitState = hpRatio <= 0.3 ? 'crit' : (hpRatio <= 0.6 ? 'warn' : 'ok');
+    const portraitSrc = `./assets/hud/${p.classId}-${portraitState}.webp`;
     const heroCls = CLASSES[p.classId] || CLASSES.warrior;
 
     const enc = state.encounter;
@@ -2521,7 +2523,7 @@
     el.innerHTML = `
       <header class="hud-sticky">
         <div class="hud-top-flex">
-          <div class="hud-portrait ${portraitClass}"><img src="${escapeHtml(heroCls.image)}" alt="${escapeHtml(heroCls.name)}" /></div>
+          <div class="hud-portrait ${portraitClass}"><img src="${escapeHtml(portraitSrc)}" alt="${escapeHtml(heroCls.name)}" onerror="this.onerror=null;this.src='${escapeHtml(heroCls.image)}';" /></div>
           <div class="hud-main-col">
             <div class="hud-stats-row">
               <span class="stat-hp">${ICONS.hp} ${p.hp}/${p.maxHp}</span>

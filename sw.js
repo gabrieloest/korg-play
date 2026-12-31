@@ -1,4 +1,4 @@
-const CACHE_NAME = 'korg-play-cache-v28';
+const CACHE_NAME = 'korg-play-cache-v29';
 const BASE_PATH = self.location.pathname.replace(/\/sw\.js$/, '');
 
 const PRECACHE_URLS = [
@@ -17,7 +17,19 @@ const PRECACHE_URLS = [
   `${BASE_PATH}/assets/cards/warrior.webp`,
   `${BASE_PATH}/assets/cards/rogue.webp`,
   `${BASE_PATH}/assets/cards/cleric.webp`,
-  `${BASE_PATH}/assets/cards/hunter.webp`
+  `${BASE_PATH}/assets/cards/hunter.webp`,
+  `${BASE_PATH}/assets/hud/warrior-ok.webp`,
+  `${BASE_PATH}/assets/hud/warrior-warn.webp`,
+  `${BASE_PATH}/assets/hud/warrior-crit.webp`,
+  `${BASE_PATH}/assets/hud/rogue-ok.webp`,
+  `${BASE_PATH}/assets/hud/rogue-warn.webp`,
+  `${BASE_PATH}/assets/hud/rogue-crit.webp`,
+  `${BASE_PATH}/assets/hud/cleric-ok.webp`,
+  `${BASE_PATH}/assets/hud/cleric-warn.webp`,
+  `${BASE_PATH}/assets/hud/cleric-crit.webp`,
+  `${BASE_PATH}/assets/hud/hunter-ok.webp`,
+  `${BASE_PATH}/assets/hud/hunter-warn.webp`,
+  `${BASE_PATH}/assets/hud/hunter-crit.webp`
 ];
 
 self.addEventListener('install', (event) => {
