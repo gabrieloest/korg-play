@@ -414,6 +414,51 @@
     }
   }
 
+  const TRAVEL_TIPS = [
+    "A luz da tocha revela ouro... e garras.",
+    "Na Taverna, rumores valem mais que moedas.",
+    "Recuar vivo sempre rende mais que morrer bravo.",
+    "Chefes despertam apenas nas profundezas finais.",
+    "Verifique o fio da lâmina antes de descer.",
+  ];
+
+  let isTraveling = false;
+
+  function runTravelTransition(title, onComplete, duration = 3500) {
+    if (isTraveling) return;
+    const loader = document.getElementById("travel-loader");
+    const titleEl = document.getElementById("travel-loader-title");
+    const fillEl = document.getElementById("travel-progress-fill");
+    const tipEl = document.getElementById("travel-loader-tip");
+
+    if (!loader || !fillEl) {
+      onComplete();
+      return;
+    }
+
+    isTraveling = true;
+    if (titleEl) titleEl.textContent = title;
+    if (tipEl)
+      tipEl.textContent =
+        TRAVEL_TIPS[Math.floor(Math.random() * TRAVEL_TIPS.length)];
+
+    // Reseta a barra antes de animar
+    fillEl.style.transition = "none";
+    fillEl.style.width = "0%";
+    void fillEl.offsetWidth;
+
+    loader.classList.add("active");
+    fillEl.style.transition = `width ${duration - 100}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+    fillEl.style.width = "100%";
+    haptic(15);
+
+    setTimeout(() => {
+      onComplete();
+      loader.classList.remove("active");
+      isTraveling = false;
+    }, duration);
+  }
+
   function unlockAchievement(id) {
     if (!Array.isArray(state.achievements)) state.achievements = [];
     if (state.achievements.includes(id)) return;
@@ -1652,21 +1697,24 @@
 
   // Ações
   function travelToTown() {
-    if (state.inTown || state.runEnded) return;
+    if (state.inTown || state.runEnded || isTraveling) return;
     const cost = getTownTravelCost();
     if (state.player.gp < cost) {
       showToast(`Precisa de ${cost} GP para voltar à Taverna.`);
       return;
     }
-    state.player.gp -= cost;
-    state.inTown = true;
-    state.encounter = null;
-    state.player.depthProgress = 0;
-    addJournal(`Retornou à Taverna (${cost} GP).`, "info");
-    showToast(`Chegou à Taverna (-${cost} GP)`);
+
     closeOverlay("map-overlay");
-    persistState();
-    renderAll();
+    runTravelTransition("Retornando à Taverna...", () => {
+      state.player.gp -= cost;
+      state.inTown = true;
+      state.encounter = null;
+      state.player.depthProgress = 0;
+      addJournal(`Retornou à Taverna (${cost} GP).`, "info");
+      showToast(`Chegou à Taverna (-${cost} GP)`);
+      persistState();
+      renderAll();
+    });
   }
 
   function exploreLocation(isPushDeeper = false) {
@@ -2117,6 +2165,7 @@
     const dest = getLocation(locId);
     if (
       !dest ||
+      isTraveling ||
       (!state.inTown && dest.id === state.player.locationId) ||
       (state.player.trophies || []).includes(dest.id)
     )
@@ -2124,26 +2173,28 @@
     const hasPass = state.inventory.some(
       (i) => i.id === "travel_pass" && i.qty > 0,
     );
-    if (hasPass) removeInventory("travel_pass", 1);
-    else if (state.player.gp >= dest.travelCost)
-      state.player.gp -= dest.travelCost;
-    else {
+    if (!hasPass && state.player.gp < dest.travelCost) {
       showToast(`Precisa de ${dest.travelCost} GP.`);
       return;
     }
-    state.inTown = false;
-    state.lastEncounterTitle = null;
-    state.player.locationId = dest.id;
-    state.player.depth = 0;
-    state.player.depthProgress = 0;
-    state.player.restedInLoc = false;
-    state.player.rumorUsedInLoc = false;
-    state.player.freeEscapeUsedInLoc = false;
-    state.encounter = null;
+
     closeOverlay("map-overlay");
-    showToast(`Chegou em ${dest.name}.`);
-    persistState();
-    renderAll();
+    runTravelTransition(`Viajando para ${dest.name}...`, () => {
+      if (hasPass) removeInventory("travel_pass", 1);
+      else state.player.gp -= dest.travelCost;
+      state.inTown = false;
+      state.lastEncounterTitle = null;
+      state.player.locationId = dest.id;
+      state.player.depth = 0;
+      state.player.depthProgress = 0;
+      state.player.restedInLoc = false;
+      state.player.rumorUsedInLoc = false;
+      state.player.freeEscapeUsedInLoc = false;
+      state.encounter = null;
+      showToast(`Chegou em ${dest.name}.`);
+      persistState();
+      renderAll();
+    });
   }
 
   function retireHero() {
@@ -2337,7 +2388,8 @@
     const hpRatio = p.hp / Math.max(1, p.maxHp);
     const portraitClass =
       hpRatio <= 0.3 ? "critical" : hpRatio <= 0.6 ? "injured" : "";
-    const portraitState = hpRatio <= 0.3 ? 'crit' : (hpRatio <= 0.6 ? 'warn' : 'ok');
+    const portraitState =
+      hpRatio <= 0.3 ? "crit" : hpRatio <= 0.6 ? "warn" : "ok";
     const portraitSrc = `./assets/hud/${p.classId}-${portraitState}.webp`;
     const heroCls = CLASSES[p.classId] || CLASSES.warrior;
 
