@@ -1,171 +1,161 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#121216" />
-  <meta name="description" content="Korg Play — RPG solo interativo offline-first e privacy-first no navegador." />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="KorgPlay" />
-  <meta name="mobile-web-app-capable" content="yes" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c0b0e" />
+  <title>Korg Play — Masmorra de Bolso</title>
   <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./assets/cards/warrior.webp" />
   <link rel="stylesheet" href="./styles.css" />
-  <title>Korg Play — RPG Solo</title>
 </head>
 
 <body>
-  <div class="app-shell">
-    <header class="app-header">
-      <div class="brand">
-        <span class="brand-badge" aria-hidden="true">K6</span>
-        <div>
-          <h1>Korg Play</h1>
-          <p class="brand-sub" id="header-subtitle">Masmorra de Bolso • v2</p>
-        </div>
-      </div>
-      <div class="header-actions">
-        <button id="install-btn" class="btn btn-accent btn-sm" type="button" style="display: none;">
-          Instalar
-        </button>
-        <button class="btn btn-ghost btn-sm" type="button" data-action="lock-app" id="header-lock-btn"
-          style="display: none;" aria-label="Bloquear aplicativo">
-          🔒
-        </button>
-      </div>
-    </header>
+  <!-- Camadas fixas de feedback tátil ("Juice") -->
+  <div id="fx-vignette" aria-hidden="true"></div>
+  <div id="fx-toast" aria-live="polite"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
 
-    <div id="runtime-error-box" class="error-box" role="alert" style="display: none;">
-      <p class="error-title">⚠️ Ocorreu um erro inesperado</p>
-      <p id="runtime-error-msg" class="error-msg"></p>
-      <div class="error-actions">
-        <button type="button" class="btn btn-secondary btn-sm" data-action="reload-app">Recarregar</button>
-        <button type="button" class="btn btn-danger btn-sm" data-action="hard-reset">Resetar Estado Local</button>
-      </div>
-    </div>
-
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
-
-    <main class="app-main">
-      <section id="view-play" class="view active" aria-label="Jogar"></section>
-      <section id="view-gear" class="view" aria-label="Mochila e Loja"></section>
-      <section id="view-journal" class="view" aria-label="Diário da Run"></section>
-      <section id="view-rules" class="view" aria-label="Regras e Dados"></section>
-    </main>
-
-    <nav class="bottom-nav" aria-label="Navegação principal">
-      <button type="button" class="nav-btn active" data-view="play">
-        <span class="nav-icon" aria-hidden="true">⚔️</span>
-        <span>Jogar</span>
-      </button>
-      <button type="button" class="nav-btn" data-view="gear">
-        <span class="nav-icon" aria-hidden="true">🎒</span>
-        <span>Loja</span>
-      </button>
-      <button type="button" class="nav-btn" data-view="journal">
-        <span class="nav-icon" aria-hidden="true">📜</span>
-        <span>Diário</span>
-      </button>
-      <button type="button" class="nav-btn" data-view="rules">
-        <span class="nav-icon" aria-hidden="true">⚙️</span>
-        <span>Dados</span>
-      </button>
-    </nav>
+  <!-- Banner de erro em tempo de execução (fallback seguro) -->
+  <div id="runtime-error-box" class="runtime-error-box" style="display:none;">
+    <strong>Erro:</strong> <span id="runtime-error-msg"></span>
+    <button type="button" class="btn btn-secondary btn-sm" data-action="reload-app">Recarregar</button>
   </div>
 
-  <!-- Overlay: Onboarding Inicial -->
-  <div id="onboarding-overlay" class="overlay" aria-modal="true" role="dialog" aria-labelledby="onboarding-title">
+  <!-- Cabeçalho Compacto -->
+  <header class="app-header">
+    <span class="app-brand">⚔️ Korg Play</span>
+    <div class="header-actions">
+      <button type="button" id="install-btn" class="btn btn-secondary btn-sm" style="display:none;">Instalar</button>
+      <button type="button" id="header-lock-btn" class="btn btn-secondary btn-sm" data-action="lock-app"
+        style="display:none;">🔒</button>
+    </div>
+  </header>
+
+  <!-- Área Principal -->
+  <main class="app-main">
+    <section id="view-play" class="view active" aria-label="Jogar"></section>
+    <section id="view-gear" class="view" aria-label="Mochila e Loja"></section>
+    <section id="view-journal" class="view" aria-label="Diário e Conquistas"></section>
+    <section id="view-rules" class="view" aria-label="Dados e Bestiário"></section>
+  </main>
+
+  <!-- Barra de Navegação Inferior Fixa -->
+  <nav class="bottom-nav" aria-label="Navegação principal">
+    <button type="button" class="nav-btn active" data-view="play">
+      <span class="nav-icon">⚔️</span>
+      <span>Jogar</span>
+    </button>
+    <button type="button" class="nav-btn" data-view="gear">
+      <span class="nav-icon">🎒</span>
+      <span>Loja</span>
+    </button>
+    <button type="button" class="nav-btn" data-view="journal">
+      <span class="nav-icon">📜</span>
+      <span>Diário</span>
+    </button>
+    <button type="button" class="nav-btn" data-view="rules">
+      <span class="nav-icon">⚙️</span>
+      <span>Dados</span>
+    </button>
+  </nav>
+
+  <!-- Overlay: Onboarding Visual (Nova Run) -->
+  <div id="onboarding-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="ob-title">
     <div class="modal-card">
-      <div class="modal-header">
-        <span class="brand-badge">K6</span>
-        <h2 id="onboarding-title">Nova Expedição</h2>
-      </div>
-      <p class="muted">Configure seu aventureiro para iniciar uma partida solo 100% offline.</p>
-      <form id="onboarding-form" class="form-stack">
-        <label class="field">
-          <span>Nome do Aventureiro</span>
-          <input type="text" id="ob-name" maxlength="24" placeholder="Ex.: Korg, o Errante" value="Korg" required />
-        </label>
-        <label class="field">
-          <span>Classe</span>
-          <input type="hidden" id="ob-class" value="warrior" />
-          <div id="ob-hero-grid" class="hero-grid"></div>
-          <div id="ob-hero-detail" class="hero-selected-box"></div>
-        </label>
-        <label class="field">
-          <span>Traço / Maldição (opcional)</span>
-          <select id="ob-trait">
-            <option value="none">Nenhum</option>
-            <option value="greedy">Ganancioso (+3 GP em tesouros, fuga +1 dano)</option>
-            <option value="scarred">Cicatriz Antiga (-2 HP máx., 6 natural +2 dano)</option>
-            <option value="blessed">Abençoado (Inicia com Moeda da Sorte e Amuleto)</option>
-          </select>
-        </label>
-        <div class="field-row">
-          <label class="field">
-            <span>HP Base</span>
-            <input type="number" id="ob-hp" min="8" max="30" value="12" required />
-          </label>
-          <label class="field">
-            <span>Meta de Ouro (GP)</span>
-            <input type="number" id="ob-goal" min="40" max="500" step="10" value="100" required />
-          </label>
-          <label class="field">
-            <span>Seed da Masmorra (opcional)</span>
-            <input type="text" id="ob-seed" maxlength="16" placeholder="Ex.: KORG-7342 (vazio = aleatória)" />
-          </label>
+      <h2 id="ob-title" style="margin:0 0 4px 0;">Nova Jornada</h2>
+      <p class="muted" style="margin:0 0 10px 0;">Escolha seu herói e prepare-se para descer às catacumbas.</p>
+
+      <form id="onboarding-form">
+        <input type="hidden" id="ob-class" value="warrior" />
+        <div id="ob-hero-grid" class="hero-grid"></div>
+        <div id="ob-hero-detail" class="hero-selected-box"></div>
+
+        <div class="field-group">
+          <label for="ob-name">Nome do Herói</label>
+          <input type="text" id="ob-name" value="Korg" maxlength="20" required />
         </div>
-        <label class="field">
-          <span>Modo de Dificuldade</span>
-          <select id="ob-ruleset">
-            <option value="standard">Padrão Equilibrado (8 Locais, 48 Encontros)</option>
-            <option value="hardcore">Sobrevivência (+1 dificuldade nos monstros)</option>
-          </select>
-        </label>
-        <button type="submit" class="btn btn-accent btn-block">Entrar na Masmorra</button>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label for="ob-trait">Traço</label>
+            <select id="ob-trait">
+              <option value="none">Nenhum</option>
+              <option value="greedy">Ganancioso (+3 GP / +1 dano fuga)</option>
+              <option value="scarred">Cicatriz (-2 HP / Crít +2 dano)</option>
+              <option value="blessed">Abençoado (Moeda + Amuleto)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="ob-ruleset">Dificuldade</label>
+            <select id="ob-ruleset">
+              <option value="standard">Padrão</option>
+              <option value="hardcore">Hardcore (+1 alvo)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field-group">
+            <label for="ob-hp">HP Base</label>
+            <input type="number" id="ob-hp" value="12" min="8" max="30" />
+          </div>
+          <div class="field-group">
+            <label for="ob-goal">Meta de GP</label>
+            <input type="number" id="ob-goal" value="200" min="100" max="500" step="10" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="ob-seed">Seed (opcional)</label>
+          <input type="text" id="ob-seed" placeholder="Ex.: KORG-8904 (vazio = aleatória)" maxlength="16" />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" style="min-height:48px;margin-top:6px;">
+          Entrar na Masmorra
+        </button>
       </form>
     </div>
   </div>
 
-  <!-- Overlay: Level Up -->
-  <div id="levelup-overlay" class="overlay" aria-modal="true" role="dialog" aria-labelledby="levelup-title">
-    <div class="modal-card" id="levelup-content"></div>
+  <!-- Overlay: Subida de Nível -->
+  <div id="levelup-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="levelup-title">
+    <div id="levelup-content" class="modal-card"></div>
+  </div>
+
+  <!-- Overlay: Fim de Run / Modais de Confirmação -->
+  <div id="endrun-overlay" class="overlay" role="dialog" aria-modal="true">
+    <div id="endrun-content" class="modal-card"></div>
   </div>
 
   <!-- Overlay: Bloqueio por PIN -->
-  <div id="pin-overlay" class="overlay" aria-modal="true" role="dialog" aria-labelledby="pin-title">
+  <div id="pin-overlay" class="overlay" role="dialog" aria-modal="true">
     <div class="modal-card modal-center">
-      <div class="pin-badge" aria-hidden="true">🔒</div>
-      <h2 id="pin-title">Korg Play Bloqueado</h2>
+      <h2>🔒 Korg Play Bloqueado</h2>
       <p class="muted">Digite seu PIN de 4 dígitos para continuar.</p>
-      <div id="pin-dots" class="pin-dots" aria-live="polite">
+      <div id="pin-dots" class="pin-dots">
         <span></span><span></span><span></span><span></span>
       </div>
-      <p id="pin-error" class="pin-error"></p>
+      <div id="pin-error" class="pin-error"></div>
       <div class="pin-pad">
-        <button type="button" class="pin-key" data-action="pin-digit" data-value="1">1</button>
-        <button type="button" class="pin-key" data-action="pin-digit" data-value="2">2</button>
-        <button type="button" class="pin-key" data-action="pin-digit" data-value="3">3</button>
-        <button type="button" class="pin-key" data-action="pin-digit" data-value="4">4</button>
-        <button type="button" class="pin-key" data-action="pin-digit" data-value="5">5</button>
-        <button type="button" class="pin-key" data-action="pin-digit" data-value="6">6</button>
-        <button type="button" class="pin-key" data-action="pin-digit" data-value="7">7</button>
-        <button type="button" class="pin-key" data-action="pin-digit" data-value="8">8</button>
-        <button type="button" class="pin-key" data-action="pin-digit" data-value="9">9</button>
-        <button type="button" class="pin-key pin-key-muted" data-action="pin-clear">Limpar</button>
-        <button type="button" class="pin-key" data-action="pin-digit" data-value="0">0</button>
-        <button type="button" class="pin-key pin-key-muted" data-action="pin-back">⌫</button>
+        <button type="button" class="btn btn-secondary" data-action="pin-digit" data-value="1">1</button>
+        <button type="button" class="btn btn-secondary" data-action="pin-digit" data-value="2">2</button>
+        <button type="button" class="btn btn-secondary" data-action="pin-digit" data-value="3">3</button>
+        <button type="button" class="btn btn-secondary" data-action="pin-digit" data-value="4">4</button>
+        <button type="button" class="btn btn-secondary" data-action="pin-digit" data-value="5">5</button>
+        <button type="button" class="btn btn-secondary" data-action="pin-digit" data-value="6">6</button>
+        <button type="button" class="btn btn-secondary" data-action="pin-digit" data-value="7">7</button>
+        <button type="button" class="btn btn-secondary" data-action="pin-digit" data-value="8">8</button>
+        <button type="button" class="btn btn-secondary" data-action="pin-digit" data-value="9">9</button>
+        <button type="button" class="btn btn-secondary" data-action="pin-clear">C</button>
+        <button type="button" class="btn btn-secondary" data-action="pin-digit" data-value="0">0</button>
+        <button type="button" class="btn btn-secondary" data-action="pin-back">⌫</button>
       </div>
     </div>
   </div>
 
-  <!-- Overlay: Fim de Run (Aposentadoria / Derrota) -->
-  <div id="endrun-overlay" class="overlay" aria-modal="true" role="dialog" aria-labelledby="endrun-title">
-    <div class="modal-card" id="endrun-content"></div>
-  </div>
-
-  <script src="./app.js" defer></script>
+  <script src="./app.js"></script>
 </body>
 
 </html>

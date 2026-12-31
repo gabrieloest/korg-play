@@ -140,6 +140,18 @@
   const DEPTH_THRESHOLD_BY_TIER = { 1: 3, 2: 4, 3: 5, 4: 5 };
   const MAX_DEPTH_BY_TIER = { 1: 1, 2: 2, 3: 2, 4: 3 };
 
+  const MAP_COORDS = {
+    town: { top: "16%", left: "50%" },
+    forest: { top: "31%", left: "24%" },
+    ruins: { top: "35%", left: "76%" },
+    mines: { top: "48%", left: "24%" },
+    swamp: { top: "51%", left: "76%" },
+    crypt: { top: "69%", left: "24%" },
+    tower: { top: "74%", left: "76%" },
+    citadel: { top: "89%", left: "24%" },
+    abyss: { top: "91%", left: "76%" },
+  };
+
   const LOCATION_BOSSES = {
     forest: {
       type: "monster",
@@ -355,6 +367,42 @@
       }
     } catch {
       /* silencia se o browser bloquear áudio */
+    }
+  }
+
+  // =========================================================================
+  // FEEDBACK TÁTIL ("JUICE"): VIBRAÇÃO, POPUP CENTRAL, VINHETA E SHAKE
+  // =========================================================================
+  function haptic(pattern = 25) {
+    try {
+      if (navigator.vibrate) navigator.vibrate(pattern);
+    } catch {
+      /* ignora em browsers sem suporte */
+    }
+  }
+
+  function triggerFx(text, tone = "gold", shakeSelector = null) {
+    const toast = document.getElementById("fx-toast");
+    if (toast) {
+      toast.className = "";
+      void toast.offsetWidth;
+      toast.textContent = text;
+      toast.classList.add("show", tone);
+    }
+    const vig = document.getElementById("fx-vignette");
+    if (vig) {
+      vig.className = "";
+      void vig.offsetWidth;
+      vig.classList.add(`flash-${tone}`);
+    }
+    if (shakeSelector) {
+      requestAnimationFrame(() => {
+        const target = document.querySelector(shakeSelector);
+        if (!target) return;
+        target.classList.remove("shake");
+        void target.offsetWidth;
+        target.classList.add("shake");
+      });
     }
   }
 
@@ -1178,6 +1226,7 @@
       soundEnabled: true,
       achievements: [],
       hallOfFame: [],
+      discoveredCreatures: [],
       lastEncounterTitle: null,
       activeBounty: null,
       player: {
@@ -1265,36 +1314,7 @@
   let pinBuffer = "";
   let deferredInstallPrompt = null;
   let toastTimer = null;
-  let combatFlash = null;
-  let combatFlashTimer = null;
-
-  function showCombatFlash(text, tone = "accent") {
-    combatFlash = { text, tone };
-    clearTimeout(combatFlashTimer);
-    combatFlashTimer = setTimeout(() => {
-      combatFlash = null;
-      const node = document.querySelector(".combat-flash");
-      if (node) node.remove();
-    }, 1150);
-  }
-
-  function haptic(pattern = 25) {
-    try {
-      if (navigator.vibrate) navigator.vibrate(pattern);
-    } catch {
-      /* ignora em browsers sem suporte */
-    }
-  }
-
-  function triggerHitShake() {
-    requestAnimationFrame(() => {
-      const card = document.querySelector(".encounter-card");
-      if (!card) return;
-      card.classList.remove("hit-shake");
-      void card.offsetWidth;
-      card.classList.add("hit-shake");
-    });
-  }
+  let dieAnimTimer = null;
 
   function persistState() {
     try {
@@ -1391,19 +1411,15 @@
     }
   }
 
-  let dieAnimTimer = null;
-
   function animateDie(value, total, detail) {
     state.lastRoll = { value, total, detail };
     if (value > state.stats.highestRoll) state.stats.highestRoll = value;
     playSfx("dice");
     haptic(15);
 
-    // Espera o próximo frame para pegar o novo #active-die após o render
     requestAnimationFrame(() => {
       const dieEl = document.getElementById("active-die");
       if (!dieEl) return;
-
       clearInterval(dieAnimTimer);
       dieEl.classList.remove("tumble");
       void dieEl.offsetWidth;
@@ -1475,6 +1491,7 @@
         "treasure",
       );
       showToast(`Contrato concluído! +${gp} GP`);
+      triggerFx(`+${gp} GP`, "gold");
       state.activeBounty = null;
       gainXp(b.rewardXp);
     }
@@ -1509,7 +1526,11 @@
     state.player.hp = Math.max(0, state.player.hp - dmg);
     playSfx("damage");
     haptic([60, 30, 60]);
-    showCombatFlash(`-${dmg} HP`, "danger");
+    triggerFx(
+      dmg > 0 ? `−${dmg} HP` : "⚔️ Bloqueado!",
+      dmg > 0 ? "danger" : "gold",
+      ".hud-sticky",
+    );
     addJournal(
       `Sofreu ${dmg} de dano de ${sourceLabel}${absorbedNote}.`,
       "danger",
@@ -1537,8 +1558,20 @@
     }
     state.player.hp = Math.min(state.player.maxHp, state.player.hp + total);
     const healed = state.player.hp - before;
-    if (healed > 0) addJournal(`Recuperou ${healed} HP (${label}).`, "success");
+    if (healed > 0) {
+      addJournal(`Recuperou ${healed} HP (${label}).`, "success");
+      triggerFx(`+${healed} HP`, "emerald");
+    }
     return healed;
+  }
+
+  function registerBestiary(title) {
+    if (!title) return;
+    if (!Array.isArray(state.discoveredCreatures))
+      state.discoveredCreatures = [];
+    if (!state.discoveredCreatures.includes(title)) {
+      state.discoveredCreatures.push(title);
+    }
   }
 
   // =========================================================================
@@ -1746,6 +1779,7 @@
         resolved: false,
         showLore: false,
       };
+      registerBestiary(boss.title);
       animateDie(raw, total, `Chefe em ${loc.name}: ${boss.title}!`);
       addJournal(
         `👑 O chefe ${boss.title} surgiu na profundidade máxima (${depth}) após ${killsHere} abates!`,
@@ -1782,16 +1816,16 @@
       showLore: false,
     };
 
-    if (
-      state.encounter.type === "monster" &&
-      state.player.activeRumor === "wounded_foe"
-    ) {
-      state.encounter.currentHp = Math.max(1, state.encounter.currentHp - 2);
-      state.player.activeRumor = null;
-      addJournal(
-        `Rumor confirmado: ${state.encounter.title} já estava ferido (−2 HP).`,
-        "success",
-      );
+    if (state.encounter.type === "monster") {
+      registerBestiary(state.encounter.title);
+      if (state.player.activeRumor === "wounded_foe") {
+        state.encounter.currentHp = Math.max(1, state.encounter.currentHp - 2);
+        state.player.activeRumor = null;
+        addJournal(
+          `Rumor confirmado: ${state.encounter.title} já estava ferido (−2 HP).`,
+          "success",
+        );
+      }
     }
     if (
       (state.encounter.type === "treasure" ||
@@ -1836,7 +1870,7 @@
         `${enc.title}: pagou ${choice.costGp} GP e obteve ${g} GP.`,
         "treasure",
       );
-      showToast(`Pagou ${choice.costGp} GP • +${g} GP`);
+      if (g > 0) triggerFx(`+${g} GP`, "gold");
     } else if (choice.action === "roll") {
       const raw = roll1d6();
       state.turn += 1;
@@ -1850,9 +1884,7 @@
           `${enc.title} (${raw}): sucesso! ${g ? `+${g} GP ` : ""}${h ? `+${h} HP ` : ""}+10 XP.`,
           "success",
         );
-        showToast(
-          `Sucesso! ${g ? `+${g} GP ` : ""}${h ? `+${h} HP ` : ""}+10 XP`,
-        );
+        if (g > 0) triggerFx(`+${g} GP`, "gold");
         gainXp(10);
       } else {
         animateDie(raw, raw, `Falha! (${raw} < ${choice.target || 4})`);
@@ -1861,15 +1893,10 @@
     } else {
       if (choice.gp) {
         const g = gainGp(choice.gp, true);
-        showToast(`+${g} GP!`);
+        triggerFx(`+${g} GP`, "gold");
       }
-      if (choice.hp) {
-        const h = healPlayer(choice.hp, enc.title);
-        showToast(`+${h} HP!`);
-      }
-      if (choice.selfDmg) {
-        applyDamage(choice.selfDmg, enc.title);
-      }
+      if (choice.hp) healPlayer(choice.hp, enc.title);
+      if (choice.selfDmg) applyDamage(choice.selfDmg, enc.title);
       addJournal(`${enc.title}: escolheu "${choice.label}".`, "info");
     }
 
@@ -1959,7 +1986,7 @@
         total,
         `Acerto! ${raw}+${wBonus}=${total} vs ${target}${critTxt} — role o dano`,
       );
-      showCombatFlash(raw === 6 ? "CRÍTICO!" : "ACERTOU!", "success");
+      triggerFx(raw === 6 ? "CRÍTICO!" : "ACERTOU!", "gold");
       addJournal(
         `Acertou ${enc.title} (${raw}+${wBonus}=${total} vs ${target})${coinTxt}${critTxt}.`,
         "success",
@@ -2015,8 +2042,11 @@
 
     playSfx(wasCrit ? "crit" : "hit");
     haptic(wasCrit ? [35, 40, 60] : 30);
-    triggerHitShake();
-    showCombatFlash(wasCrit ? `CRÍTICO! -${dmg}` : `-${dmg} HP!`, "success");
+    triggerFx(
+      wasCrit ? `CRÍTICO! −${dmg}` : `−${dmg} HP`,
+      "gold",
+      ".encounter-card",
+    );
 
     enc.awaitingDamage = false;
     enc.lastHitCrit = false;
@@ -2085,7 +2115,7 @@
         total,
         `Esquivou! ${raw}+${dBonus}=${total} ≥ ${enc.target || 4}`,
       );
-      showCombatFlash("ESQUIVOU!", "success");
+      triggerFx("⚔️ Bloqueado!", "gold");
       addJournal(
         `Evitou ${enc.title} (${raw}+${dBonus}=${total}) e ganhou +10 XP.`,
         "success",
@@ -2109,14 +2139,13 @@
     if (!enc || enc.resolved || state.runEnded) return;
     if (enc.gp && enc.gp > 0) {
       const gained = gainGp(enc.gp, enc.type === "treasure");
-      showToast(`+${gained} GP coletados!`);
+      triggerFx(`+${gained} GP`, "gold");
       addJournal(`${enc.title}: obteve +${gained} GP.`, "treasure");
     }
     if (enc.hp && enc.hp > 0) {
       const extra =
         enc.type === "shrine" && state.player.classId === "cleric" ? 1 : 0;
-      const h = healPlayer(enc.hp + extra, enc.title);
-      showToast(`+${h} HP recuperados!`);
+      healPlayer(enc.hp + extra, enc.title);
     }
     enc.resolved = true;
     persistState();
@@ -2215,8 +2244,7 @@
         return;
       }
       removeInventory(itemId, 1);
-      const h = healPlayer(item.value || 4, item.name);
-      showToast(`Usou ${item.name}: +${h} HP!`);
+      healPlayer(item.value || 4, item.name);
     } else if (item.effect === "shield") {
       removeInventory(itemId, 1);
       state.player.shieldActive += item.value || 3;
@@ -2224,7 +2252,7 @@
         `Ativou ${item.name}: bloqueia até ${item.value || 3} de dano.`,
         "success",
       );
-      showToast(`Escudo mágico ativo (+${item.value || 3})!`);
+      triggerFx("⚔️ Bloqueado!", "gold");
     } else if (item.effect === "reroll") {
       removeInventory(itemId, 1);
       state.player.luckyCoinActive = true;
@@ -2365,6 +2393,9 @@
     const prevHof = Array.isArray(state.hallOfFame)
       ? [...state.hallOfFame]
       : [];
+    const prevDisc = Array.isArray(state.discoveredCreatures)
+      ? [...state.discoveredCreatures]
+      : [];
 
     state = createDefaultState();
     state.security.pinHash = prevPin;
@@ -2373,6 +2404,7 @@
     state.soundEnabled = prevSound;
     state.achievements = prevAch;
     state.hallOfFame = prevHof;
+    state.discoveredCreatures = prevDisc;
     state.onboarded = true;
 
     const cleanSeed =
@@ -2416,36 +2448,27 @@
     renderAll();
   }
 
-  const MAP_COORDS = {
-    town: { top: "16%", left: "50%" },
-    forest: { top: "31%", left: "24%" },
-    ruins: { top: "35%", left: "76%" },
-    mines: { top: "48%", left: "24%" },
-    swamp: { top: "51%", left: "76%" },
-    crypt: { top: "69%", left: "24%" },
-    tower: { top: "74%", left: "76%" },
-    citadel: { top: "89%", left: "24%" },
-    abyss: { top: "91%", left: "76%" },
-  };
-
+  // =========================================================================
+  // RENDERIZAÇÃO — MAPA VISUAL, ONBOARDING, NO-SCROLL COMBAT & BESTIÁRIO
+  // =========================================================================
   function renderWorldMapHtml() {
     const locs = getRuleset().locations || DEFAULT_RULESET.locations;
     const p = state.player;
     const townCost = getTownTravelCost();
 
     const townPin = `
-    <button
-      type="button"
-      class="map-pin ${state.inTown ? "current" : ""}"
-      style="top:${MAP_COORDS.town.top};left:${MAP_COORDS.town.left};min-width:146px;"
-      data-action="travel-town"
-      ${state.inTown || state.runEnded ? "disabled" : ""}
-    >
-      <span class="map-pin-name">🏘️ Taverna / Cidade</span>
-      <span class="map-pin-meta">Loja, Rumores e Contratos</span>
-      <span class="map-pin-badge">${state.inTown ? "VOCÊ ESTÁ AQUI" : `${townCost} GP`}</span>
-    </button>
-  `;
+      <button
+        type="button"
+        class="map-pin ${state.inTown ? "current" : ""}"
+        style="top:${MAP_COORDS.town.top};left:${MAP_COORDS.town.left};min-width:146px;"
+        data-action="travel-town"
+        ${state.inTown || state.runEnded ? "disabled" : ""}
+      >
+        <span class="map-pin-name">🏘️ Taverna / Cidade</span>
+        <span class="map-pin-meta">Loja, Rumores e Contratos</span>
+        <span class="map-pin-badge">${state.inTown ? "VOCÊ ESTÁ AQUI" : `${townCost} GP`}</span>
+      </button>
+    `;
 
     const locPins = locs
       .map((l) => {
@@ -2461,40 +2484,86 @@
             : `${l.travelCost} GP`;
 
         return `
-      <button
-        type="button"
-        class="map-pin ${isCurrent ? "current" : ""} ${isCleared ? "cleared" : ""}"
-        style="top:${pos.top};left:${pos.left};"
-        data-action="travel"
-        data-id="${escapeHtml(l.id)}"
-        ${isCurrent || isCleared || state.runEnded ? "disabled" : ""}
-      >
-        <span class="map-pin-name">${escapeHtml(l.name)}</span>
-        <span class="map-pin-meta">T${l.tier} • ${maxDepth} ${maxDepth === 1 ? "andar" : "andares"}</span>
-        <span class="map-pin-badge">${badgeTxt}</span>
-      </button>
-    `;
+        <button
+          type="button"
+          class="map-pin ${isCurrent ? "current" : ""} ${isCleared ? "cleared" : ""}"
+          style="top:${pos.top};left:${pos.left};"
+          data-action="travel"
+          data-id="${escapeHtml(l.id)}"
+          ${isCurrent || isCleared || state.runEnded ? "disabled" : ""}
+        >
+          <span class="map-pin-name">${escapeHtml(l.name)}</span>
+          <span class="map-pin-meta">T${l.tier} • ${maxDepth} ${maxDepth === 1 ? "andar" : "andares"}</span>
+          <span class="map-pin-badge">${badgeTxt}</span>
+        </button>
+      `;
       })
       .join("");
 
     return `
-    <div class="card world-map-card">
-      <h3 class="card-title">
-        <span>🗺️ Mapa das Masmorras</span>
-        <span class="badge badge-neutral">${(p.trophies || []).length}/8 limpos</span>
-      </h3>
-      <div class="world-map-canvas">
-        <img class="world-map-img" src="./assets/world_map.webp" alt="Mapa das Masmorras" loading="lazy" />
-        ${townPin}
-        ${locPins}
+      <div class="card world-map-card">
+        <h3 class="card-title">
+          <span>🗺️ Mapa das Masmorras</span>
+          <span class="badge badge-neutral">${(p.trophies || []).length}/8 limpos</span>
+        </h3>
+        <div class="world-map-canvas">
+          <img class="world-map-img" src="./assets/world_map.webp" alt="Mapa das Masmorras" loading="lazy" />
+          ${townPin}
+          ${locPins}
+        </div>
       </div>
-    </div>
-  `;
+    `;
   }
 
-  // =========================================================================
-  // RENDERIZAÇÃO — NO-SCROLL COMBAT
-  // =========================================================================
+  function renderOnboardingHeroes() {
+    const grid = document.getElementById("ob-hero-grid");
+    const detail = document.getElementById("ob-hero-detail");
+    const hiddenInput = document.getElementById("ob-class");
+    if (!grid || !hiddenInput) return;
+
+    const retired = Array.isArray(state.retiredClasses)
+      ? state.retiredClasses
+      : [];
+    const entries = Object.entries(CLASSES);
+
+    if (retired.includes(hiddenInput.value)) {
+      const firstOpen = entries.find(([id]) => !retired.includes(id));
+      if (firstOpen) hiddenInput.value = firstOpen[0];
+    }
+
+    const selectedId = hiddenInput.value || "warrior";
+
+    grid.innerHTML = entries
+      .map(([id, cls]) => {
+        const isRetired = retired.includes(id);
+        const isSelected = id === selectedId && !isRetired;
+        return `
+        <button
+          type="button"
+          class="hero-card ${isSelected ? "selected" : ""} ${isRetired ? "retired" : ""}"
+          data-action="select-hero"
+          data-id="${id}"
+          ${isRetired ? "disabled" : ""}
+        >
+          <div class="hero-card-art">
+            ${isRetired ? '<span class="hero-retired-badge">👑 Aposentado</span>' : ""}
+            <img src="${escapeHtml(cls.image)}" alt="${escapeHtml(cls.name)}" loading="lazy" />
+          </div>
+          <div class="hero-card-info">
+            <div class="hero-card-name">${escapeHtml(cls.name)}</div>
+            <div class="hero-card-summary">${escapeHtml(cls.summary)}</div>
+          </div>
+        </button>
+      `;
+      })
+      .join("");
+
+    if (detail) {
+      const activeCls = CLASSES[selectedId] || CLASSES.warrior;
+      detail.innerHTML = `<strong>${escapeHtml(activeCls.name)}:</strong> ${escapeHtml(activeCls.desc)}`;
+    }
+  }
+
   function renderPlayView() {
     const el = document.getElementById("view-play");
     if (!el) return;
@@ -2506,7 +2575,6 @@
     const pct = Math.min(100, Math.round((p.gp / p.goalGp) * 100));
     const xpPct = Math.min(100, Math.round((p.xp / p.nextLevelXp) * 100));
     const canRetire = p.gp >= p.goalGp && !state.runEnded;
-    const locs = getRuleset().locations || DEFAULT_RULESET.locations;
     const depth = p.depth || 0;
     const maxDepth = MAX_DEPTH_BY_TIER[loc.tier] || 1;
     const depthThreshold = DEPTH_THRESHOLD_BY_TIER[loc.tier] || 3;
@@ -2517,6 +2585,11 @@
     const hasTrophy = (p.trophies || []).includes(loc.id);
     const townCost = getTownTravelCost();
 
+    const hpRatio = p.hp / Math.max(1, p.maxHp);
+    const portraitClass =
+      hpRatio <= 0.3 ? "critical" : hpRatio <= 0.6 ? "injured" : "";
+    const heroCls = CLASSES[p.classId] || CLASSES.warrior;
+
     const enc = state.encounter;
     let mainAreaHtml = "";
 
@@ -2525,10 +2598,8 @@
       const bountyHtml = b
         ? `
           <p class="muted"><strong>${escapeHtml(b.title)}:</strong> ${escapeHtml(b.desc)}</p>
-          <div class="progress-wrap">
-            <div class="progress-label"><span>Progresso</span><span>${b.progress}/${b.target}</span></div>
-            <div class="progress-bar"><div class="progress-fill" style="width:${Math.min(100, Math.round((b.progress / b.target) * 100))}%; background:#10b981;"></div></div>
-          </div>
+          <div class="hud-mini-bar" style="margin-top:6px;height:6px;"><div class="hud-mini-fill" style="width:${Math.min(100, Math.round((b.progress / b.target) * 100))}%; background:#10b981;"></div></div>
+          <p class="muted" style="margin-top:4px;font-size:11px;">Progresso: ${b.progress}/${b.target}</p>
         `
         : `
           <div class="item-list">
@@ -2549,7 +2620,7 @@
       mainAreaHtml = `
         <div class="card">
           <h3 class="card-title">🏘️ Taverna / Cidade</h3>
-          <p class="muted">Acesse a <strong>Loja</strong> na aba Mochila/Loja, ouça rumores e aceite contratos.</p>
+          <p class="muted">Acesse a <strong>Loja</strong> na aba Loja, ouça rumores e aceite contratos.</p>
         </div>
         <div class="card">
           <h3 class="card-title">
@@ -2598,8 +2669,8 @@
             <div class="combat-actions">
               ${
                 enc.awaitingDamage
-                  ? `<button type="button" class="btn btn-accent" data-action="roll-damage">🎲 Rolar Dano (d6+${wDmg})</button>`
-                  : `<button type="button" class="btn btn-accent" data-action="attack">Atacar (d6+${wBonus})</button>`
+                  ? `<button type="button" class="btn btn-primary" data-action="roll-damage">🎲 Rolar Dano (d6+${wDmg})</button>`
+                  : `<button type="button" class="btn btn-primary" data-action="attack">Atacar (d6+${wBonus})</button>`
               }
               <button type="button" class="btn btn-secondary" data-action="flee" ${enc.awaitingDamage ? "disabled" : ""}>Recuar</button>
             </div>
@@ -2613,7 +2684,7 @@
               <span class="enemy-chip">Fixo</span>
             </div>
             <div class="combat-actions">
-              <button type="button" class="btn btn-accent" data-action="resolve-trap">Testar Esquiva (1d6+${dBonus})</button>
+              <button type="button" class="btn btn-primary" data-action="resolve-trap">Testar Esquiva (1d6+${dBonus})</button>
             </div>
           `;
         } else if (enc.type === "event" && Array.isArray(enc.choices)) {
@@ -2637,27 +2708,32 @@
               : enc.type === "shrine"
                 ? `Descansar (+${enc.hp} HP)`
                 : "Continuar";
-          bodyHtml = `<div class="combat-actions"><button type="button" class="btn btn-accent" data-action="resolve-simple">${btnTxt}</button></div>`;
+          const btnCls = enc.type === "shrine" ? "btn-heal" : "btn-primary";
+          bodyHtml = `<div class="combat-actions"><button type="button" class="btn ${btnCls}" data-action="resolve-simple">${btnTxt}</button></div>`;
         }
       } else {
-        bodyHtml = `<div class="combat-actions"><button type="button" class="btn btn-success" data-action="dismiss-encounter">Continuar</button></div>`;
+        bodyHtml = `<div class="combat-actions"><button type="button" class="btn btn-primary" data-action="dismiss-encounter">Continuar</button></div>`;
       }
-
-      const flashHtml = combatFlash
-        ? `<div class="combat-flash ${combatFlash.tone}">${escapeHtml(combatFlash.text)}</div>`
-        : "";
 
       const artHtml = enc.image
         ? `
-  <div class="enemy-art-wrap">
-    <span class="badge badge-${enc.type} enemy-badge-float">${badgeLabel}</span>
-    <button type="button" class="lore-toggle-btn" data-action="toggle-lore">${enc.showLore ? "✕" : "i Lore"}</button>
-    ${enc.showLore ? `<div class="lore-overlay">${escapeHtml(enc.desc)}</div>` : ""}
-    ${flashHtml}
-    <img class="enemy-art-bg" src="${escapeHtml(enc.image)}" alt="" aria-hidden="true" loading="lazy" />
-    <img class="enemy-art-main" src="${escapeHtml(enc.image)}" alt="${escapeHtml(enc.title)}" loading="lazy" onerror="this.parentElement.style.display='none'" />
-  </div>
-`
+        <div class="enemy-art-wrap">
+          <span class="badge badge-${enc.type} enemy-badge-float">${badgeLabel}</span>
+          <button type="button" class="lore-toggle-btn" data-action="toggle-lore">${enc.showLore ? "✕" : "i Lore"}</button>
+          ${
+            enc.showLore
+              ? `
+            <div class="lore-overlay">
+              <img class="lore-overlay-img" src="${escapeHtml(enc.image)}" alt="${escapeHtml(enc.title)}" />
+              <div class="lore-overlay-text">${escapeHtml(enc.desc)}</div>
+            </div>
+          `
+              : ""
+          }
+          <img class="enemy-art-bg" src="${escapeHtml(enc.image)}" alt="" aria-hidden="true" loading="lazy" />
+          <img class="enemy-art-main" src="${escapeHtml(enc.image)}" alt="${escapeHtml(enc.title)}" loading="lazy" onerror="this.parentElement.style.display='none'" />
+        </div>
+      `
         : `<span class="badge badge-${enc.type}">${badgeLabel}</span>`;
 
       mainAreaHtml = `
@@ -2667,7 +2743,7 @@
             <h3 class="encounter-title">${escapeHtml(enc.title)}</h3>
             ${enc.type === "monster" ? `<span class="enemy-hp-text">HP: ${enc.currentHp}/${enc.maxHp}</span>` : ""}
           </div>
-          ${!enc.image ? `<p class="encounter-desc" style="margin-bottom:8px;">${escapeHtml(enc.desc)}</p>` : ""}
+          ${!enc.image ? `<p class="lore-quote" style="margin-bottom:8px;font-size:0.84rem;">${escapeHtml(enc.desc)}</p>` : ""}
           ${bodyHtml}
         </article>
       `;
@@ -2686,9 +2762,19 @@
           </div>
           <p class="muted" style="margin-bottom:8px;">${escapeHtml(loc.desc)} ${bossStatusBadge}</p>
           ${
+            !hasTrophy
+              ? `
+            <div class="mystery-card-wrap">
+              <img src="./assets/cards/card-back.webp" alt="Encontro oculto" loading="lazy" onerror="this.parentElement.style.display='none'" />
+              <span class="mystery-pill">Role 1d6 para explorar</span>
+            </div>
+          `
+              : ""
+          }
+          ${
             hasTrophy
               ? '<p class="muted" style="margin-bottom:10px;">Local limpo! Viaje para outro local ou aposente-se.</p>'
-              : `<button type="button" class="btn btn-accent btn-block" style="min-height:48px;" data-action="explore" ${state.runEnded ? "disabled" : ""}>
+              : `<button type="button" class="btn btn-primary btn-block" style="min-height:48px;" data-action="explore" ${state.runEnded ? "disabled" : ""}>
                 🎲 Explorar (Rolar 1d6) • Prof. ${depth}/${maxDepth}
               </button>`
           }
@@ -2696,11 +2782,11 @@
             ${
               !hasTrophy && depth < maxDepth
                 ? canPushDeeper
-                  ? `<button type="button" class="btn btn-secondary btn-sm" data-action="push-deeper">🔥 Descer (${depth + 1}/${maxDepth})</button>`
+                  ? `<button type="button" class="btn btn-danger btn-sm" data-action="push-deeper">🔥 Descer (${depth + 1}/${maxDepth})</button>`
                   : `<button type="button" class="btn btn-ghost btn-sm" disabled>Prof. +1 em ${p.depthProgress || 0}/${depthThreshold}</button>`
                 : ""
             }
-            <button type="button" class="btn btn-secondary btn-sm" data-action="camp" ${p.restedInLoc || hasTrophy ? "disabled" : ""}>
+            <button type="button" class="btn btn-heal btn-sm" data-action="camp" ${p.restedInLoc || hasTrophy ? "disabled" : ""}>
               ${p.restedInLoc ? "⛺ Usado" : "⛺ Acampar (+1)"}
             </button>
           </div>
@@ -2711,22 +2797,26 @@
       `;
     }
 
-    const destinations = state.inTown
-      ? locs
-      : locs.filter((l) => l.id !== loc.id);
     const showTravelList = !enc;
 
     el.innerHTML = `
       <header class="hud-sticky">
-        <div class="hud-stats-row">
-          <span class="stat-hp">❤️ ${p.hp}/${p.maxHp}</span>
-          <span class="stat-gp">🪙 ${p.gp} GP</span>
-          <span class="stat-bonus">+${wBonus}/+${wDmg}/-${aBonus}</span>
-          <span class="badge badge-neutral">Lv${p.level}</span>
-        </div>
-        <div class="hud-mini-bars">
-          <div class="hud-mini-bar" title="XP: ${p.xp}/${p.nextLevelXp}"><div class="hud-mini-fill" style="width:${xpPct}%;background:#38bdf8;"></div></div>
-          <div class="hud-mini-bar" title="Aposentadoria: ${p.gp}/${p.goalGp} GP"><div class="hud-mini-fill" style="width:${pct}%;background:#f59e0b;"></div></div>
+        <div class="hud-top-flex">
+          <div class="hud-portrait ${portraitClass}">
+            <img src="${escapeHtml(heroCls.image)}" alt="${escapeHtml(heroCls.name)}" />
+          </div>
+          <div class="hud-main-col">
+            <div class="hud-stats-row">
+              <span class="stat-hp">❤️ ${p.hp}/${p.maxHp}</span>
+              <span class="stat-gp">🪙 ${p.gp} GP</span>
+              <span class="stat-bonus">+${wBonus}/+${wDmg}/-${aBonus}</span>
+              <span class="badge badge-neutral">Lv${p.level}</span>
+            </div>
+            <div class="hud-mini-bars">
+              <div class="hud-mini-bar" title="XP: ${p.xp}/${p.nextLevelXp}"><div class="hud-mini-fill" style="width:${xpPct}%;background:#38bdf8;"></div></div>
+              <div class="hud-mini-bar" title="Aposentadoria: ${p.gp}/${p.goalGp} GP"><div class="hud-mini-fill" style="width:${pct}%;background:#d4a843;"></div></div>
+            </div>
+          </div>
         </div>
         <div class="dice-bar">
           <div id="active-die" class="dice-box-sm">${state.lastRoll.value ?? "•"}</div>
@@ -2760,13 +2850,15 @@
             .map((entry) => {
               const item = getShopItem(entry.id);
               if (!item) return "";
+              const btnCls =
+                item.effect === "heal" ? "btn-heal" : "btn-primary";
               return `
             <div class="item-row">
               <div class="item-meta">
                 <p class="item-name">${escapeHtml(item.name)} <span class="badge badge-neutral">x${entry.qty}</span></p>
                 <p class="item-desc">${escapeHtml(item.desc)}</p>
               </div>
-              <button type="button" class="btn btn-accent btn-sm" data-action="use-item" data-id="${escapeHtml(item.id)}">Usar</button>
+              <button type="button" class="btn ${btnCls} btn-sm" data-action="use-item" data-id="${escapeHtml(item.id)}">Usar</button>
             </div>
           `;
             })
@@ -2895,8 +2987,8 @@
               <div class="journal-entry">
                 <span class="journal-turn">T${j.turn}</span>
                 <div>
-                  <div>${escapeHtml(j.text)}</div>
-                  <div class="muted" style="font-size:11px">${escapeHtml(j.ts)}</div>
+                  <div class="lore-quote" style="border-left-width:2px;font-size:0.78rem;">${escapeHtml(j.text)}</div>
+                  <div class="muted" style="font-size:11px;margin-top:2px;">${escapeHtml(j.ts)}</div>
                 </div>
               </div>
             `,
@@ -2914,7 +3006,34 @@
     const hasPin = Boolean(state.security && state.security.pinHash);
     const rulesJson = escapeHtml(JSON.stringify(getRuleset(), null, 2));
 
+    const allCreatures = [
+      ...(getRuleset().locations || []).flatMap((l) =>
+        (l.encounters || []).filter((e) => e.type === "monster" && e.image),
+      ),
+      ...Object.values(LOCATION_BOSSES),
+    ];
+    const discovered = Array.isArray(state.discoveredCreatures)
+      ? state.discoveredCreatures
+      : [];
+
     el.innerHTML = `
+      <div class="card">
+        <h3 class="card-title">📖 Bestiário (${discovered.length}/${allCreatures.length})</h3>
+        <div class="bestiary-grid">
+          ${allCreatures
+            .map((c) => {
+              const seen = discovered.includes(c.title);
+              return `
+              <div class="bestiary-item ${seen ? "" : "locked"}">
+                <img src="${escapeHtml(c.image)}" alt="${seen ? escapeHtml(c.title) : "???"}" loading="lazy" />
+                <div class="bestiary-name">${seen ? escapeHtml(c.title) : "???"}</div>
+              </div>
+            `;
+            })
+            .join("")}
+        </div>
+      </div>
+
       <div class="card">
         <h3 class="card-title">Guia Rápido (v7)</h3>
         <ul class="rules-list">
@@ -2933,7 +3052,7 @@
         <p class="muted" style="margin-bottom:10px;">Status: <strong>${hasPin ? "Ativo (SHA-256)" : "Desativado"}</strong></p>
         <div class="field-row" style="margin-bottom:8px;">
           <input type="password" id="new-pin-input" maxlength="4" inputmode="numeric" placeholder="PIN de 4 dígitos" />
-          <button type="button" class="btn btn-accent" data-action="save-pin">Definir PIN</button>
+          <button type="button" class="btn btn-primary" data-action="save-pin">Definir PIN</button>
         </div>
         ${hasPin ? '<button type="button" class="btn btn-danger btn-sm" data-action="remove-pin">Remover PIN</button>' : ""}
       </div>
@@ -2943,7 +3062,7 @@
         <input type="password" id="backup-password" placeholder="Senha para criptografar/descriptografar (opcional)" style="margin-bottom:8px;" />
         <div class="btn-row" style="margin-bottom:8px;">
           <button type="button" class="btn btn-secondary btn-sm" data-action="export-json">Exportar JSON</button>
-          <button type="button" class="btn btn-accent btn-sm" data-action="export-encrypted">Exportar AES-GCM</button>
+          <button type="button" class="btn btn-primary btn-sm" data-action="export-encrypted">Exportar AES-GCM</button>
         </div>
         <label class="btn btn-secondary btn-block btn-sm" style="cursor:pointer;">
           📥 Importar Backup (JSON ou AES-GCM)
@@ -2955,7 +3074,7 @@
         <h3 class="card-title">Pacote de Locais & Encontros (JSON)</h3>
         <textarea id="ruleset-editor" spellcheck="false">${rulesJson}</textarea>
         <div class="btn-row" style="margin-top:8px;">
-          <button type="button" class="btn btn-accent btn-sm" data-action="apply-ruleset">Aplicar Pacote</button>
+          <button type="button" class="btn btn-primary btn-sm" data-action="apply-ruleset">Aplicar Pacote</button>
           <button type="button" class="btn btn-secondary btn-sm" data-action="reset-ruleset">Restaurar Padrão</button>
         </div>
       </div>
@@ -3010,55 +3129,6 @@
   // =========================================================================
   // OVERLAYS
   // =========================================================================
-  function renderOnboardingHeroes() {
-    const grid = document.getElementById("ob-hero-grid");
-    const detail = document.getElementById("ob-hero-detail");
-    const hiddenInput = document.getElementById("ob-class");
-    if (!grid || !hiddenInput) return;
-
-    const retired = Array.isArray(state.retiredClasses)
-      ? state.retiredClasses
-      : [];
-    const entries = Object.entries(CLASSES);
-
-    // Se a classe selecionada já estiver aposentada, pula para a primeira disponível
-    if (retired.includes(hiddenInput.value)) {
-      const firstOpen = entries.find(([id]) => !retired.includes(id));
-      if (firstOpen) hiddenInput.value = firstOpen[0];
-    }
-
-    const selectedId = hiddenInput.value || "warrior";
-
-    grid.innerHTML = entries
-      .map(([id, cls]) => {
-        const isRetired = retired.includes(id);
-        const isSelected = id === selectedId && !isRetired;
-        return `
-      <button
-        type="button"
-        class="hero-card ${isSelected ? "selected" : ""} ${isRetired ? "retired" : ""}"
-        data-action="select-hero"
-        data-id="${id}"
-        ${isRetired ? "disabled" : ""}
-      >
-        <div class="hero-card-art">
-          ${isRetired ? '<span class="hero-retired-badge">👑 Aposentado</span>' : ""}
-          <img src="${escapeHtml(cls.image)}" alt="${escapeHtml(cls.name)}" loading="lazy" />
-        </div>
-        <div class="hero-card-info">
-          <div class="hero-card-name">${escapeHtml(cls.name)}</div>
-          <div class="hero-card-summary">${escapeHtml(cls.summary)}</div>
-        </div>
-      </button>
-    `;
-      })
-      .join("");
-
-    if (detail) {
-      const activeCls = CLASSES[selectedId] || CLASSES.warrior;
-      detail.innerHTML = `<strong>${escapeHtml(activeCls.name)}:</strong> ${escapeHtml(activeCls.desc)}`;
-    }
-  }
   function openOverlay(id) {
     if (id === "onboarding-overlay") renderOnboardingHeroes();
     document.getElementById(id)?.classList.add("active");
@@ -3114,7 +3184,7 @@
           <div class="stat-box"><span class="stat-label">GP Total</span><span class="stat-value stat-gp">${state.stats.totalGpEarned}</span></div>
           <div class="stat-box"><span class="stat-label">Chefes</span><span class="stat-value stat-bonus">${state.stats.bossesDefeated || 0}</span></div>
         </div>
-        <button type="button" class="btn btn-accent btn-block" data-action="open-onboarding">Iniciar Nova Run</button>
+        <button type="button" class="btn btn-primary btn-block" data-action="open-onboarding">Iniciar Nova Run</button>
         <button type="button" class="btn btn-secondary btn-block" data-action="close-endrun">Ver Diário</button>
       </div>
     `;
@@ -3182,15 +3252,6 @@
     const action = actionEl.dataset.action;
     try {
       switch (action) {
-        case "select-hero": {
-          const hiddenInput = document.getElementById("ob-class");
-          if (hiddenInput && CLASSES[actionEl.dataset.id]) {
-            hiddenInput.value = actionEl.dataset.id;
-            playSfx("dice");
-            renderOnboardingHeroes();
-          }
-          break;
-        }
         case "explore":
           exploreLocation(false);
           break;
@@ -3236,6 +3297,16 @@
             renderPlayView();
           }
           break;
+        case "select-hero": {
+          const hiddenInput = document.getElementById("ob-class");
+          if (hiddenInput && CLASSES[actionEl.dataset.id]) {
+            hiddenInput.value = actionEl.dataset.id;
+            playSfx("dice");
+            haptic(15);
+            renderOnboardingHeroes();
+          }
+          break;
+        }
         case "buy-item":
           buyItem(actionEl.dataset.id);
           break;
@@ -3275,18 +3346,32 @@
           state.activeView = "journal";
           renderAll();
           break;
+        case "cancel-modal":
+          closeOverlay("endrun-overlay");
+          break;
         case "reload-app":
           window.location.reload();
           break;
-        case "hard-reset":
-          if (
-            confirm(
-              "Isso apagará todo o progresso salvo localmente. Continuar?",
-            )
-          ) {
-            localStorage.removeItem(STORAGE_KEY);
-            window.location.reload();
-          }
+        case "hard-reset": {
+          const box = document.getElementById("endrun-content");
+          if (!box) return;
+          box.innerHTML = `
+            <div class="modal-center" style="display:flex;flex-direction:column;gap:10px;">
+              <div style="font-size:32px">⚠️</div>
+              <h2>Resetar Tudo?</h2>
+              <p class="muted">Isso apagará permanentemente todo o progresso salvo neste dispositivo.</p>
+              <div class="combat-actions" style="width:100%">
+                <button type="button" class="btn btn-danger" data-action="confirm-hard-reset">Apagar Tudo</button>
+                <button type="button" class="btn btn-secondary" data-action="cancel-modal">Cancelar</button>
+              </div>
+            </div>
+          `;
+          openOverlay("endrun-overlay");
+          break;
+        }
+        case "confirm-hard-reset":
+          localStorage.removeItem(STORAGE_KEY);
+          window.location.reload();
           break;
         case "lock-app":
           if (state.security.pinHash) {
@@ -3381,10 +3466,14 @@
         const text = await file.text();
         let dataStr = text;
         if (text.includes("korgplay-encrypted-v1")) {
-          const pwd =
-            document.getElementById("backup-password")?.value ||
-            prompt("Digite a senha do backup:");
-          if (!pwd) return;
+          const pwd = document.getElementById("backup-password")?.value || "";
+          if (!pwd) {
+            showToast(
+              "Digite a senha do backup no campo acima antes de importar.",
+            );
+            event.target.value = "";
+            return;
+          }
           dataStr = await decryptBackup(text, pwd);
         }
         const parsed = JSON.parse(dataStr);
