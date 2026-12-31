@@ -6,6 +6,7 @@
 
   const FLOOR_MONSTERS_BY_TIER = { 1: 3, 2: 3, 3: 4, 4: 4 };
   const MAX_PERM_ATK_BONUS = 2;
+  const MAX_TOTAL_HIT_BONUS = 3;
   const MAX_HEAL_ITEMS = 3;
 
   const DEFAULT_TYPE_ART = {
@@ -63,7 +64,7 @@
       name: "Caçador de Tesouros",
       image: "./assets/cards/hunter.webp",
       summary: "Exploração ágil, desarme de armadilhas e faro para relíquias.",
-      desc: "Movido por ouro e sobrevivência. (+25% GP em saques, -2 HP máx.).",
+      desc: "Movido por ouro e sobrevivência. (+15% GP em saques, -2 HP máx.).",
     },
   };
 
@@ -71,7 +72,7 @@
     none: { name: "Nenhum", desc: "Sem modificador extra." },
     greedy: {
       name: "Ganancioso",
-      desc: "+3 GP em tesouros, mas fugir causa +1 dano.",
+      desc: "+2 GP em tesouros, mas fugir causa +1 dano.",
     },
     scarred: {
       name: "Cicatriz Antiga",
@@ -554,64 +555,64 @@
         id: "dagger",
         name: "Adaga Enferrujada",
         type: "weapon",
-        cost: 18,
+        cost: 20,
         bonus: 1,
-        dmgBonus: 1,
-        desc: "+1 acerto / +1 dano.",
+        dmgBonus: 0,
+        desc: "+1 acerto / +0 dano.",
       },
       {
         id: "spiked_club",
         name: "Clava com Pregos",
         type: "weapon",
-        cost: 24,
+        cost: 26,
         bonus: 0,
-        dmgBonus: 3,
-        desc: "+0 acerto / +3 dano.",
+        dmgBonus: 2,
+        desc: "+0 acerto / +2 dano.",
       },
       {
         id: "silver_rapier",
         name: "Rapieira de Prata",
         type: "weapon",
-        cost: 38,
-        bonus: 3,
+        cost: 42,
+        bonus: 2,
         dmgBonus: 1,
-        desc: "+3 acerto / +1 dano.",
+        desc: "+2 acerto / +1 dano.",
       },
       {
         id: "longsword",
         name: "Espada Longa",
         type: "weapon",
-        cost: 40,
-        bonus: 2,
+        cost: 46,
+        bonus: 1,
         dmgBonus: 2,
-        desc: "+2 acerto / +2 dano.",
+        desc: "+1 acerto / +2 dano.",
       },
       {
         id: "iron_mace",
         name: "Maça de Ferro",
         type: "weapon",
-        cost: 54,
+        cost: 60,
         bonus: 1,
-        dmgBonus: 4,
-        desc: "+1 acerto / +4 dano.",
+        dmgBonus: 3,
+        desc: "+1 acerto / +3 dano.",
       },
       {
         id: "war_axe",
         name: "Machado de Guerra",
         type: "weapon",
-        cost: 66,
+        cost: 74,
         bonus: 2,
-        dmgBonus: 4,
-        desc: "+2 acerto / +4 dano.",
+        dmgBonus: 3,
+        desc: "+2 acerto / +3 dano.",
       },
       {
         id: "abyss_blade",
         name: "Lâmina do Abismo",
         type: "weapon",
-        cost: 98,
-        bonus: 3,
-        dmgBonus: 5,
-        desc: "+3 acerto / +5 dano.",
+        cost: 110,
+        bonus: 2,
+        dmgBonus: 4,
+        desc: "+2 acerto / +4 dano.",
       },
       {
         id: "lucky_coin",
@@ -1273,10 +1274,11 @@
         hp: 12,
         maxHp: 12,
         gp: 20,
-        goalGp: 200,
+        goalGp: 300,
         locationId: "forest",
         depth: 0,
         floorKills: 0,
+        shrineUsedOnFloor: false,
         locKills: {},
         restedInLoc: false,
         rumorUsedInLoc: false,
@@ -1381,12 +1383,12 @@
     const item = state.equipment.weaponId
       ? getShopItem(state.equipment.weaponId)
       : null;
-    return (
+    const raw =
       Math.max(
         item ? item.bonus || 0 : 0,
         state.player.classId === "warrior" ? 1 : 0,
-      ) + (state.player.permAtkBonus || 0)
-    );
+      ) + (state.player.permAtkBonus || 0);
+    return Math.min(MAX_TOTAL_HIT_BONUS, raw);
   }
   function getWeaponDmgBonus() {
     const item = state.equipment.weaponId
@@ -1482,10 +1484,10 @@
   }
   function gainGp(amount, isTreasure = false) {
     if (amount <= 0) return 0;
-    let finalAmount = amount;
+    let finalAmount = Math.max(1, Math.round(amount * 0.7));
     if (state.player.classId === "hunter")
-      finalAmount = Math.round(finalAmount * 1.25);
-    if (isTreasure && state.player.traitId === "greedy") finalAmount += 3;
+      finalAmount = Math.round(finalAmount * 1.15);
+    if (isTreasure && state.player.traitId === "greedy") finalAmount += 2;
     state.player.gp += finalAmount;
     state.stats.totalGpEarned += finalAmount;
     playSfx("gold");
@@ -1711,6 +1713,7 @@
       state.inTown = true;
       state.encounter = null;
       state.player.floorKills = 0;
+      state.player.shrineUsedOnFloor = false;
       addJournal(
         `Retornou à Taverna (${cost} GP). Os monstros da masmorra se reorganizaram.`,
         "info",
@@ -1749,6 +1752,7 @@
       }
       state.player.depth = depth + 1;
       state.player.floorKills = 0;
+      state.player.shrineUsedOnFloor = false;
     }
 
     const currDepth = state.player.depth || 0;
@@ -2089,12 +2093,20 @@
     if (!enc || enc.resolved || state.runEnded) return;
     if (enc.gp && enc.gp > 0)
       triggerFx(`+${gainGp(enc.gp, enc.type === "treasure")} GP`, "gold");
-    if (enc.hp && enc.hp > 0)
-      healPlayer(
-        enc.hp +
-          (enc.type === "shrine" && state.player.classId === "cleric" ? 1 : 0),
-        enc.title,
-      );
+    if (enc.type === "shrine") {
+      if (state.player.shrineUsedOnFloor) {
+        addJournal(`${enc.title}: a fonte já secou neste andar.`, "info");
+        showToast("A fonte já secou neste andar.");
+      } else {
+        state.player.shrineUsedOnFloor = true;
+        healPlayer(
+          enc.hp + (state.player.classId === "cleric" ? 1 : 0),
+          enc.title,
+        );
+      }
+    } else if (enc.hp && enc.hp > 0) {
+      healPlayer(enc.hp, enc.title);
+    }
     enc.resolved = true;
     persistState();
     renderAll();
@@ -2225,6 +2237,7 @@
       state.player.locationId = dest.id;
       state.player.depth = 0;
       state.player.floorKills = 0;
+      state.player.shrineUsedOnFloor = false;
       state.player.restedInLoc = false;
       state.player.rumorUsedInLoc = false;
       state.player.freeEscapeUsedInLoc = false;
@@ -2314,7 +2327,7 @@
     state.player.hp = maxHp;
     state.player.goalGp = Math.min(
       500,
-      Math.max(100, Number(config.goal) || 200),
+      Math.max(100, Number(config.goal) || 300),
     );
     state.rulesetMode = config.mode === "hardcore" ? "hardcore" : "standard";
     if (classId === "cleric") addInventory("potion_small", 1);
@@ -2544,7 +2557,9 @@
             enc.type === "treasure"
               ? `Coletar (+${enc.gp} GP)`
               : enc.type === "shrine"
-                ? `Descansar (+${enc.hp} HP)`
+                ? p.shrineUsedOnFloor
+                  ? "Verificar Fonte (Seca)"
+                  : `Descansar (+${enc.hp} HP)`
                 : "Continuar";
           bodyHtml = `<div class="combat-actions"><button type="button" class="btn ${enc.type === "shrine" ? "btn-heal" : "btn-primary"}" data-action="resolve-simple">${btnTxt}</button></div>`;
         }
@@ -2640,7 +2655,7 @@
             </div>
           </div>
         </div>
-        ${state.showHudTip ? `<div class="hud-tooltip">Acerto: +${wBonus} • Dano: +${wDmg} • Defesa: -${aBonus}</div>` : ""}
+        ${state.showHudTip ? `<div class="hud-tooltip">Acerto: +${wBonus} (máx. +${MAX_TOTAL_HIT_BONUS}) • Dano: +${wDmg} • Defesa: -${aBonus}</div>` : ""}
         <div class="dice-bar">
           <div id="active-die" class="dice-box-sm">${state.lastRoll.value ?? "•"}</div>
           <div class="dice-text">${escapeHtml(state.lastRoll.detail)}</div>
@@ -2843,7 +2858,8 @@
         <ul class="rules-list">
           <li><strong>Pisos e Chefes:</strong> limpe todos os monstros do piso para descer. No piso final, limpar todos desperta o Chefe.</li>
           <li><strong>Taverna:</strong> Loja (máx. ${MAX_HEAL_ITEMS} curas), Rumor e Contratos. Voltar à Taverna faz os monstros retornarem.</li>
-          <li><strong>Evolução:</strong> bônus permanente de ataque limitado a +${MAX_PERM_ATK_BONUS}.</li>
+          <li><strong>Evolução:</strong> bônus permanente de ataque limitado a +${MAX_PERM_ATK_BONUS}; acerto total máximo +${MAX_TOTAL_HIT_BONUS}.</li>
+          <li><strong>Santuários:</strong> só curam 1× por piso.</li>
         </ul>
         <button type="button" class="btn btn-secondary btn-sm" style="margin-top:10px;" data-action="toggle-sound">${state.soundEnabled ? "Som: Ligado" : "Som: Desligado"}</button>
       </div>

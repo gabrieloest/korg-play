@@ -1,4 +1,4 @@
-const CACHE_NAME = 'korg-play-cache-v33';
+const CACHE_NAME = 'korg-play-cache-v34';
 const BASE_PATH = self.location.pathname.replace(/\/sw\.js$/, '');
 
 const PRECACHE_URLS = [
