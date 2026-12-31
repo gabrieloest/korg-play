@@ -1,4 +1,4 @@
-const CACHE_NAME = 'korg-play-cache-v26';
+const CACHE_NAME = 'korg-play-cache-v28';
 const BASE_PATH = self.location.pathname.replace(/\/sw\.js$/, '');
 
 const PRECACHE_URLS = [
@@ -10,6 +10,10 @@ const PRECACHE_URLS = [
   `${BASE_PATH}/assets/world_map.webp`,
   `${BASE_PATH}/assets/ui/stone-bg.webp`,
   `${BASE_PATH}/assets/cards/card-back.webp`,
+  `${BASE_PATH}/assets/cards/enc_treasure.webp`,
+  `${BASE_PATH}/assets/cards/enc_trap.webp`,
+  `${BASE_PATH}/assets/cards/enc_shrine.webp`,
+  `${BASE_PATH}/assets/cards/enc_event.webp`,
   `${BASE_PATH}/assets/cards/warrior.webp`,
   `${BASE_PATH}/assets/cards/rogue.webp`,
   `${BASE_PATH}/assets/cards/cleric.webp`,

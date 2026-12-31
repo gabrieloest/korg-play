@@ -1,5 +1,5 @@
 /* =========================================================================
-   KORG PLAY v26 — DARK FANTASY TÁTIL + NO-SCROLL COMBAT
+   KORG PLAY v28 — DARK FANTASY TÁTIL + NO-SCROLL COMBAT
    ========================================================================= */
 :root {
   --bg-obsidian: #0c0b0e;
@@ -210,6 +210,7 @@ h1, h2, h3, .app-brand, .card-title, .encounter-title, .hero-card-name, .map-pin
 .badge-treasure { background: rgba(212, 168, 67, 0.18); border: 1px solid var(--gold-elven); color: var(--gold-polished); }
 .badge-danger, .badge-monster, .badge-trap { background: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger-text); }
 .badge-shrine { background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.5); color: #6ee7b7; }
+.badge-event { background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.45); color: #bae6fd; }
 
 /* Sub-abas estilo "pedra entalhada" */
 .sub-tabs {
@@ -347,12 +348,29 @@ h1, h2, h3, .app-brand, .card-title, .encounter-title, .hero-card-name, .map-pin
 }
 .dice-text { min-width: 0; font-size: 0.78rem; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-parchment); }
 
-/* Card de combate e arte integrada sem tarjas */
-.encounter-card.no-scroll-card { padding: 10px; margin-bottom: 8px; border-width: 1px; border-style: solid; border-radius: 12px; }
+/* Card de encontro / combate com espaçamento refinado */
+.encounter-card.no-scroll-card {
+  padding: 14px;
+  margin-bottom: 10px;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 12px;
+}
+.encounter-card.no-scroll-card > .badge {
+  margin-bottom: 10px;
+}
+.encounter-card.no-scroll-card .enemy-header-row {
+  margin-bottom: 10px;
+}
+.encounter-card.no-scroll-card .lore-quote {
+  margin: 0 0 14px 0 !important;
+  padding: 4px 0 4px 12px;
+}
 .encounter-card.is-boss {
   border-color: var(--gold-elven);
   box-shadow: inset 0 1px 0 rgba(236, 208, 124, 0.22), 0 0 18px rgba(212, 168, 67, 0.24), 0 8px 22px rgba(0, 0, 0, 0.65);
 }
+
 .enemy-art-wrap {
   position: relative;
   width: 100%;
@@ -363,7 +381,7 @@ h1, h2, h3, .app-brand, .card-title, .encounter-title, .hero-card-name, .map-pin
   overflow: hidden;
   background: var(--bg-obsidian);
   border: 1px solid var(--gold-border);
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 .enemy-art-bg {
   position: absolute;
@@ -467,7 +485,7 @@ h1, h2, h3, .app-brand, .card-title, .encounter-title, .hero-card-name, .map-pin
   backdrop-filter: blur(4px);
 }
 
-.enemy-header-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+.enemy-header-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
 .encounter-title { margin: 0; font-size: 1.05rem; color: var(--gold-polished); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .enemy-hp-text { font-size: 0.84rem; font-weight: 800; color: var(--text-parchment); white-space: nowrap; flex-shrink: 0; }
 .enemy-hp-bar {

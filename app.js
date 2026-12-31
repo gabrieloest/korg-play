@@ -4,6 +4,13 @@
   const STORAGE_KEY = "korg_play_state_v1";
   const SCHEMA_VERSION = 7;
 
+  const DEFAULT_TYPE_ART = {
+    treasure: "./assets/cards/enc_treasure.webp",
+    trap: "./assets/cards/enc_trap.webp",
+    shrine: "./assets/cards/enc_shrine.webp",
+    event: "./assets/cards/enc_event.webp",
+  };
+
   const ICONS = {
     hp: '<svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z"/></svg>',
     coin: '<svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"/></svg>',
@@ -1192,7 +1199,7 @@
       activeView: "play",
       gearTab: "inventory",
       journalTab: "hero",
-      rulesTab: "settings", // 'settings' | 'bestiary'
+      rulesTab: "settings",
       showHudTip: false,
       rulesetMode: "standard",
       customRuleset: null,
@@ -2383,6 +2390,7 @@
             shrine: "Santuário",
           }[enc.type] || "Encontro";
       const isDefeated = enc.type === "monster" && enc.currentHp <= 0;
+      const encImg = enc.image || DEFAULT_TYPE_ART[enc.type] || null;
       let bodyHtml = "";
 
       if (!enc.resolved) {
@@ -2454,15 +2462,15 @@
         bodyHtml = `<div class="combat-actions"><button type="button" class="btn btn-primary" data-action="dismiss-encounter">Continuar</button></div>`;
       }
 
-      const artHtml = enc.image
+      const artHtml = encImg
         ? `
         <div class="enemy-art-wrap ${isDefeated ? "is-defeated" : ""}">
           <span class="badge badge-${enc.type} enemy-badge-float">${badgeLabel}</span>
           <button type="button" class="lore-toggle-btn" data-action="toggle-lore">${enc.showLore ? "Fechar" : "i Lore"}</button>
-          ${enc.showLore ? `<div class="lore-overlay"><img class="lore-overlay-img" src="${escapeHtml(enc.image)}" alt="${escapeHtml(enc.title)}" /><div class="lore-overlay-text">${escapeHtml(enc.desc)}</div></div>` : ""}
-          <img class="enemy-art-bg" src="${escapeHtml(enc.image)}" alt="" aria-hidden="true" loading="lazy" />
+          ${enc.showLore ? `<div class="lore-overlay"><img class="lore-overlay-img" src="${escapeHtml(encImg)}" alt="${escapeHtml(enc.title)}" /><div class="lore-overlay-text">${escapeHtml(enc.desc)}</div></div>` : ""}
+          <img class="enemy-art-bg" src="${escapeHtml(encImg)}" alt="" aria-hidden="true" loading="lazy" />
           <div class="enemy-art-vignette" aria-hidden="true"></div>
-          <img class="enemy-art-main" src="${escapeHtml(enc.image)}" alt="${escapeHtml(enc.title)}" loading="lazy" onerror="this.parentElement.style.display='none'" />
+          <img class="enemy-art-main" src="${escapeHtml(encImg)}" alt="${escapeHtml(enc.title)}" loading="lazy" onerror="this.parentElement.style.display='none'" />
         </div>
       `
         : `<span class="badge badge-${enc.type}">${badgeLabel}</span>`;
@@ -2474,7 +2482,7 @@
             <h3 class="encounter-title">${escapeHtml(enc.title)}</h3>
             ${enc.type === "monster" ? `<span class="enemy-hp-text">HP: ${enc.currentHp}/${enc.maxHp}</span>` : ""}
           </div>
-          ${!enc.image ? `<p class="lore-quote" style="margin-bottom:8px;font-size:0.84rem;">${escapeHtml(enc.desc)}</p>` : ""}
+          ${!enc.image ? `<p class="lore-quote">${escapeHtml(enc.desc)}</p>` : ""}
           ${bodyHtml}
         </article>
       `;
