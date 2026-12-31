@@ -4,12 +4,24 @@
   const STORAGE_KEY = "korg_play_state_v1";
   const SCHEMA_VERSION = 7;
 
+  const FLOOR_MONSTERS_BY_TIER = { 1: 3, 2: 3, 3: 4, 4: 4 };
+  const MAX_PERM_ATK_BONUS = 2;
+  const MAX_HEAL_ITEMS = 3;
+
   const DEFAULT_TYPE_ART = {
     treasure: "./assets/cards/enc_treasure.webp",
     trap: "./assets/cards/enc_trap.webp",
     shrine: "./assets/cards/enc_shrine.webp",
     event: "./assets/cards/enc_event.webp",
   };
+
+  const TRAVEL_TIPS = [
+    "A luz da tocha revela ouro... e garras.",
+    "Na Taverna, rumores valem mais que moedas.",
+    "Recuar vivo sempre rende mais que morrer bravo.",
+    "Chefes despertam apenas nas profundezas finais.",
+    "Verifique o fio da lâmina antes de descer.",
+  ];
 
   const ICONS = {
     hp: '<svg class="ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z"/></svg>',
@@ -80,7 +92,7 @@
     {
       id: "atk",
       title: "+1 Ataque Permanente",
-      desc: "Soma +1 em acerto e +1 em dano em todos os ataques.",
+      desc: `Soma +1 em acerto e +1 em dano (máx. +${MAX_PERM_ATK_BONUS}).`,
     },
     {
       id: "discount",
@@ -160,8 +172,6 @@
     },
   ];
 
-  const BOSS_KILLS_BY_TIER = { 1: 3, 2: 4, 3: 5, 4: 6 };
-  const DEPTH_THRESHOLD_BY_TIER = { 1: 3, 2: 4, 3: 5, 4: 5 };
   const MAX_DEPTH_BY_TIER = { 1: 1, 2: 2, 3: 2, 4: 3 };
 
   const MAP_COORDS = {
@@ -185,9 +195,9 @@
       behavior: "Comanda emboscadas e golpeia com fúria suja.",
       desc: "Um goblin gigante com coroa de latão e cimitarra enferrujada.",
       target: 4,
-      hp: 8,
-      dmg: 3,
-      gp: 32,
+      hp: 10,
+      dmg: 4,
+      gp: 34,
       xp: 35,
     },
     ruins: {
@@ -197,10 +207,10 @@
       image: "./assets/cards/boss_skeleton_captain.webp",
       behavior: "Guarda implacável de técnica militar antiga.",
       desc: "Comandante morto-vivo de elmo rachado e espada bastarda.",
-      target: 4,
-      hp: 9,
-      dmg: 3,
-      gp: 36,
+      target: 5,
+      hp: 12,
+      dmg: 4,
+      gp: 38,
       xp: 40,
     },
     mines: {
@@ -211,9 +221,9 @@
       behavior: "Predadora colossal entre teias e veneno.",
       desc: "Seus olhos brilham no fundo da galeria cheia de casulos.",
       target: 5,
-      hp: 10,
-      dmg: 4,
-      gp: 44,
+      hp: 13,
+      dmg: 5,
+      gp: 46,
       xp: 45,
     },
     swamp: {
@@ -224,9 +234,9 @@
       behavior: "Três cabeças que atacam em sincronia brutal.",
       desc: "Três cabeças emergem da água negra em sincronia.",
       target: 5,
-      hp: 11,
-      dmg: 4,
-      gp: 48,
+      hp: 14,
+      dmg: 5,
+      gp: 50,
       xp: 48,
     },
     crypt: {
@@ -236,10 +246,10 @@
       image: "./assets/cards/boss_lesser_lich.webp",
       behavior: "Feitiçaria sombria e aura gélida.",
       desc: "Um mago esquelético cercado por chamas frias.",
-      target: 5,
-      hp: 11,
-      dmg: 4,
-      gp: 55,
+      target: 6,
+      hp: 15,
+      dmg: 5,
+      gp: 58,
       xp: 52,
     },
     tower: {
@@ -249,10 +259,10 @@
       image: "./assets/cards/boss_runic_golem.webp",
       behavior: "Defesa maciça e golpes sísmicos.",
       desc: "Runas âmbar pulsam em seu peito de obsidiana.",
-      target: 5,
-      hp: 12,
-      dmg: 5,
-      gp: 62,
+      target: 6,
+      hp: 16,
+      dmg: 6,
+      gp: 66,
       xp: 58,
     },
     citadel: {
@@ -263,9 +273,9 @@
       behavior: "Sopro abrasador e escamas quase impenetráveis.",
       desc: "Escamas escuras brilham sob a fumaça da fortaleza.",
       target: 6,
-      hp: 14,
-      dmg: 5,
-      gp: 75,
+      hp: 18,
+      dmg: 6,
+      gp: 80,
       xp: 65,
     },
     abyss: {
@@ -276,9 +286,9 @@
       behavior: "O senhor supremo do Abismo.",
       desc: "O verdadeiro senhor do Abismo ergue seu tridente flamejante.",
       target: 6,
-      hp: 16,
-      dmg: 6,
-      gp: 100,
+      hp: 22,
+      dmg: 7,
+      gp: 110,
       xp: 80,
     },
   };
@@ -414,17 +424,9 @@
     }
   }
 
-  const TRAVEL_TIPS = [
-    "A luz da tocha revela ouro... e garras.",
-    "Na Taverna, rumores valem mais que moedas.",
-    "Recuar vivo sempre rende mais que morrer bravo.",
-    "Chefes despertam apenas nas profundezas finais.",
-    "Verifique o fio da lâmina antes de descer.",
-  ];
-
+  // Fake loading / transição de viagem
   let isTraveling = false;
-
-  function runTravelTransition(title, onComplete, duration = 3500) {
+  function runTravelTransition(title, onComplete, duration = 900) {
     if (isTraveling) return;
     const loader = document.getElementById("travel-loader");
     const titleEl = document.getElementById("travel-loader-title");
@@ -442,7 +444,6 @@
       tipEl.textContent =
         TRAVEL_TIPS[Math.floor(Math.random() * TRAVEL_TIPS.length)];
 
-    // Reseta a barra antes de animar
     fillEl.style.transition = "none";
     fillEl.style.width = "0%";
     void fillEl.offsetWidth;
@@ -493,34 +494,34 @@
         id: "potion_small",
         name: "Poção de Sangue",
         type: "consumable",
-        cost: 12,
+        cost: 20,
         effect: "heal",
         value: 4,
-        desc: "Recupera +4 HP imediatamente.",
+        desc: `Recupera +4 HP (máx. ${MAX_HEAL_ITEMS} curas na mochila).`,
       },
       {
         id: "potion_large",
         name: "Elixir Rubro",
         type: "consumable",
-        cost: 22,
+        cost: 38,
         effect: "heal",
         value: 8,
-        desc: "Recupera +8 HP imediatamente.",
+        desc: `Recupera +8 HP (máx. ${MAX_HEAL_ITEMS} curas na mochila).`,
       },
       {
         id: "rations",
         name: "Rações de Viagem",
         type: "consumable",
-        cost: 6,
+        cost: 10,
         effect: "heal",
         value: 2,
-        desc: "Recupera +2 HP fora ou em combate.",
+        desc: `Recupera +2 HP (máx. ${MAX_HEAL_ITEMS} curas na mochila).`,
       },
       {
         id: "smoke_bomb",
         name: "Bomba de Fumaça",
         type: "consumable",
-        cost: 10,
+        cost: 12,
         effect: "escape",
         value: 1,
         desc: "Recuo garantido sem sofrer dano.",
@@ -529,7 +530,7 @@
         id: "iron_buckler",
         name: "Broquel de Ferro",
         type: "armor",
-        cost: 20,
+        cost: 22,
         bonus: 1,
         desc: "Reduz 1 de dano sofrido.",
       },
@@ -537,7 +538,7 @@
         id: "chain_mail",
         name: "Cota de Malha",
         type: "armor",
-        cost: 44,
+        cost: 48,
         bonus: 2,
         desc: "Reduz 2 de dano sofrido.",
       },
@@ -545,7 +546,7 @@
         id: "dragon_cloak",
         name: "Manto de Escamas",
         type: "armor",
-        cost: 68,
+        cost: 74,
         bonus: 3,
         desc: "Reduz 3 de dano sofrido.",
       },
@@ -553,7 +554,7 @@
         id: "dagger",
         name: "Adaga Enferrujada",
         type: "weapon",
-        cost: 16,
+        cost: 18,
         bonus: 1,
         dmgBonus: 1,
         desc: "+1 acerto / +1 dano.",
@@ -562,7 +563,7 @@
         id: "spiked_club",
         name: "Clava com Pregos",
         type: "weapon",
-        cost: 22,
+        cost: 24,
         bonus: 0,
         dmgBonus: 3,
         desc: "+0 acerto / +3 dano.",
@@ -571,7 +572,7 @@
         id: "silver_rapier",
         name: "Rapieira de Prata",
         type: "weapon",
-        cost: 34,
+        cost: 38,
         bonus: 3,
         dmgBonus: 1,
         desc: "+3 acerto / +1 dano.",
@@ -580,7 +581,7 @@
         id: "longsword",
         name: "Espada Longa",
         type: "weapon",
-        cost: 36,
+        cost: 40,
         bonus: 2,
         dmgBonus: 2,
         desc: "+2 acerto / +2 dano.",
@@ -589,7 +590,7 @@
         id: "iron_mace",
         name: "Maça de Ferro",
         type: "weapon",
-        cost: 48,
+        cost: 54,
         bonus: 1,
         dmgBonus: 4,
         desc: "+1 acerto / +4 dano.",
@@ -598,7 +599,7 @@
         id: "war_axe",
         name: "Machado de Guerra",
         type: "weapon",
-        cost: 60,
+        cost: 66,
         bonus: 2,
         dmgBonus: 4,
         desc: "+2 acerto / +4 dano.",
@@ -607,7 +608,7 @@
         id: "abyss_blade",
         name: "Lâmina do Abismo",
         type: "weapon",
-        cost: 90,
+        cost: 98,
         bonus: 3,
         dmgBonus: 5,
         desc: "+3 acerto / +5 dano.",
@@ -616,7 +617,7 @@
         id: "lucky_coin",
         name: "Moeda da Sorte",
         type: "relic",
-        cost: 12,
+        cost: 14,
         effect: "reroll",
         value: 1,
         desc: "Empate vira vitória no ataque.",
@@ -625,7 +626,7 @@
         id: "torch",
         name: "Tocha de Breu",
         type: "tool",
-        cost: 8,
+        cost: 10,
         bonus: 1,
         desc: "+1 no próximo bônus de exploração.",
       },
@@ -633,7 +634,7 @@
         id: "travel_pass",
         name: "Salvo-Conduto",
         type: "pass",
-        cost: 16,
+        cost: 18,
         effect: "travel",
         value: 1,
         desc: "Viagem grátis para outro local.",
@@ -642,7 +643,7 @@
         id: "amulet_ward",
         name: "Amuleto de Pedra",
         type: "consumable",
-        cost: 14,
+        cost: 16,
         effect: "shield",
         value: 3,
         desc: "Bloqueia até 3 de dano.",
@@ -1275,7 +1276,7 @@
         goalGp: 200,
         locationId: "forest",
         depth: 0,
-        depthProgress: 0,
+        floorKills: 0,
         locKills: {},
         restedInLoc: false,
         rumorUsedInLoc: false,
@@ -1709,8 +1710,11 @@
       state.player.gp -= cost;
       state.inTown = true;
       state.encounter = null;
-      state.player.depthProgress = 0;
-      addJournal(`Retornou à Taverna (${cost} GP).`, "info");
+      state.player.floorKills = 0;
+      addJournal(
+        `Retornou à Taverna (${cost} GP). Os monstros da masmorra se reorganizaram.`,
+        "info",
+      );
       showToast(`Chegou à Taverna (-${cost} GP)`);
       persistState();
       renderAll();
@@ -1729,39 +1733,36 @@
       showToast("Local limpo! Viaje para outro destino.");
       return;
     }
-    const depthThreshold = DEPTH_THRESHOLD_BY_TIER[loc.tier] || 3;
+
     const maxDepth = MAX_DEPTH_BY_TIER[loc.tier] || 1;
+    const floorQuota = FLOOR_MONSTERS_BY_TIER[loc.tier] || 3;
+    const depth = state.player.depth || 0;
+    const floorKills = state.player.floorKills || 0;
+
     if (isPushDeeper) {
-      if ((state.player.depth || 0) >= maxDepth) return;
-      if ((state.player.depthProgress || 0) < depthThreshold) {
-        showToast(`Explore ${depthThreshold}x neste andar antes de descer.`);
+      if (depth >= maxDepth) return;
+      if (floorKills < floorQuota) {
+        showToast(
+          `Limpe todos os monstros deste piso (${floorKills}/${floorQuota}) antes de descer.`,
+        );
         return;
       }
-      state.player.depth = (state.player.depth || 0) + 1;
-      state.player.depthProgress = 0;
-    } else {
-      state.player.depthProgress = (state.player.depthProgress || 0) + 1;
+      state.player.depth = depth + 1;
+      state.player.floorKills = 0;
     }
 
-    const raw = roll1d6();
-    const bonus = state.player.exploreBonus || 0;
-    const total = Math.min(6, Math.max(1, raw + bonus));
-    state.player.exploreBonus = 0;
-    state.turn += 1;
-    state.stats.explorations += 1;
-    progressBounty("explores");
-
-    const depth = state.player.depth || 0;
-    const depthLoot = depth * 3;
-    const depthRisk = depth >= 2 ? 1 : 0;
-    const diffMod = (state.rulesetMode === "hardcore" ? 1 : 0) + depthRisk;
-    if (!state.player.locKills) state.player.locKills = {};
-    const killsHere = state.player.locKills[loc.id] || 0;
-    const bossReq = BOSS_KILLS_BY_TIER[loc.tier] || 3;
-    const boss = LOCATION_BOSSES[loc.id];
+    const currDepth = state.player.depth || 0;
+    const currKills = state.player.floorKills || 0;
     const hasTrophy = (state.player.trophies || []).includes(loc.id);
+    const boss = LOCATION_BOSSES[loc.id];
 
-    if (boss && !hasTrophy && depth >= maxDepth && killsHere >= bossReq) {
+    // Se limpou todos os monstros do piso final, desperta o Chefe
+    if (
+      boss &&
+      !hasTrophy &&
+      currDepth >= maxDepth &&
+      currKills >= floorQuota
+    ) {
       const startHp =
         state.player.activeRumor === "wounded_foe"
           ? Math.max(2, boss.hp - 2)
@@ -1774,7 +1775,7 @@
           6,
           boss.target + (state.rulesetMode === "hardcore" ? 1 : 0),
         ),
-        gp: boss.gp + depthLoot,
+        gp: boss.gp + currDepth * 3,
         currentHp: startHp,
         prevHp: startHp,
         maxHp: boss.hp,
@@ -1782,9 +1783,9 @@
         showLore: false,
       };
       registerBestiary(boss.title);
-      animateDie(raw, total, `Chefe em ${loc.name}: ${boss.title}`);
+      animateDie(6, 6, `Piso limpo! Chefe despertou: ${boss.title}`);
       addJournal(
-        `O chefe ${boss.title} surgiu na profundidade máxima (${depth}).`,
+        `O chefe ${boss.title} despertou no andar final (${currDepth})!`,
         "danger",
       );
       persistState();
@@ -1792,11 +1793,32 @@
       return;
     }
 
+    // Se já limpou um piso intermediário e tentou explorar sem descer
+    if (!isPushDeeper && currDepth < maxDepth && currKills >= floorQuota) {
+      showToast(`Piso ${currDepth} limpo! Desça para o próximo andar.`);
+      return;
+    }
+
+    const raw = roll1d6();
+    const bonus = state.player.exploreBonus || 0;
+    const total = Math.min(6, Math.max(1, raw + bonus));
+    state.player.exploreBonus = 0;
+    state.turn += 1;
+    state.stats.explorations += 1;
+    progressBounty("explores");
+
+    const depthLoot = currDepth * 3;
+    const depthRisk = currDepth >= 2 ? 1 : 0;
+    const diffMod = (state.rulesetMode === "hardcore" ? 1 : 0) + depthRisk;
+    const extraHp = currDepth + 1;
+    const extraDmg = currDepth >= 2 ? 1 : 0;
+
     let encIndex = (total - 1) % loc.encounters.length;
     if (state.lastEncounterTitle === loc.encounters[encIndex].title)
       encIndex = (encIndex + 1) % loc.encounters.length;
     const template = loc.encounters[encIndex];
     state.lastEncounterTitle = template.title;
+
     state.encounter = {
       ...template,
       target: template.target
@@ -1807,14 +1829,16 @@
         (template.type === "monster" || template.type === "treasure"
           ? depthLoot
           : 0),
-      dmg: template.dmg ? template.dmg + depthRisk : undefined,
+      dmg: template.dmg ? template.dmg + depthRisk + extraDmg : undefined,
       failDmg: template.failDmg ? template.failDmg + depthRisk : undefined,
-      currentHp: template.hp || 0,
-      prevHp: template.hp || 0,
-      maxHp: template.hp || 0,
+      currentHp:
+        (template.hp || 0) + (template.type === "monster" ? extraHp : 0),
+      prevHp: (template.hp || 0) + (template.type === "monster" ? extraHp : 0),
+      maxHp: (template.hp || 0) + (template.type === "monster" ? extraHp : 0),
       resolved: false,
       showLore: false,
     };
+
     if (state.encounter.type === "monster") {
       registerBestiary(state.encounter.title);
       if (state.player.activeRumor === "wounded_foe") {
@@ -1831,6 +1855,7 @@
       state.encounter.gp = (state.encounter.gp || 0) + 6;
       state.player.activeRumor = null;
     }
+
     animateDie(
       raw,
       total,
@@ -2019,6 +2044,7 @@
         if (!state.player.locKills) state.player.locKills = {};
         state.player.locKills[state.player.locationId] =
           (state.player.locKills[state.player.locationId] || 0) + 1;
+        state.player.floorKills = (state.player.floorKills || 0) + 1;
         addJournal(
           `Vitória sobre ${enc.title} (+${loot} GP, +${xpGain} XP).`,
           "treasure",
@@ -2110,6 +2136,18 @@
     }
     const item = getShopItem(itemId);
     if (!item) return;
+
+    if (item.effect === "heal") {
+      const totalHeals = state.inventory.reduce((acc, entry) => {
+        const ref = getShopItem(entry.id);
+        return acc + (ref && ref.effect === "heal" ? entry.qty : 0);
+      }, 0);
+      if (totalHeals >= MAX_HEAL_ITEMS) {
+        showToast(`Mochila cheia de curas (máx. ${MAX_HEAL_ITEMS}).`);
+        return;
+      }
+    }
+
     const price = getItemCost(item);
     if (state.player.gp < price) {
       showToast("Ouro insuficiente.");
@@ -2186,7 +2224,7 @@
       state.lastEncounterTitle = null;
       state.player.locationId = dest.id;
       state.player.depth = 0;
-      state.player.depthProgress = 0;
+      state.player.floorKills = 0;
       state.player.restedInLoc = false;
       state.player.rumorUsedInLoc = false;
       state.player.freeEscapeUsedInLoc = false;
@@ -2215,7 +2253,11 @@
     if (perkId === "hp") {
       state.player.maxHp += 2;
       state.player.hp = Math.min(state.player.maxHp, state.player.hp + 2);
-    } else if (perkId === "atk") state.player.permAtkBonus += 1;
+    } else if (perkId === "atk")
+      state.player.permAtkBonus = Math.min(
+        MAX_PERM_ATK_BONUS,
+        (state.player.permAtkBonus || 0) + 1,
+      );
     else if (perkId === "discount")
       state.player.shopDiscountPct = Math.min(
         30,
@@ -2378,20 +2420,20 @@
     const canRetire = p.gp >= p.goalGp && !state.runEnded;
     const depth = p.depth || 0;
     const maxDepth = MAX_DEPTH_BY_TIER[loc.tier] || 1;
-    const depthThreshold = DEPTH_THRESHOLD_BY_TIER[loc.tier] || 3;
-    const canPushDeeper =
-      depth < maxDepth && (p.depthProgress || 0) >= depthThreshold;
-    const killsHere = (p.locKills && p.locKills[loc.id]) || 0;
-    const bossReq = BOSS_KILLS_BY_TIER[loc.tier] || 3;
+    const floorQuota = FLOOR_MONSTERS_BY_TIER[loc.tier] || 3;
+    const floorKills = p.floorKills || 0;
+    const floorCleared = floorKills >= floorQuota;
+    const canPushDeeper = depth < maxDepth && floorCleared;
     const hasTrophy = (p.trophies || []).includes(loc.id);
     const townCost = getTownTravelCost();
+
     const hpRatio = p.hp / Math.max(1, p.maxHp);
-    const portraitClass =
-      hpRatio <= 0.3 ? "critical" : hpRatio <= 0.6 ? "injured" : "";
     const portraitState =
       hpRatio <= 0.3 ? "crit" : hpRatio <= 0.6 ? "warn" : "ok";
-    const portraitSrc = `./assets/hud/${p.classId}-${portraitState}.webp`;
+    const portraitClass =
+      hpRatio <= 0.3 ? "critical" : hpRatio <= 0.6 ? "injured" : "";
     const heroCls = CLASSES[p.classId] || CLASSES.warrior;
+    const portraitSrc = `./assets/hud/${p.classId}-${portraitState}.webp`;
 
     const enc = state.encounter;
     let mainAreaHtml = "";
@@ -2543,7 +2585,10 @@
     } else {
       const bossStatusBadge = hasTrophy
         ? '<span class="badge badge-treasure">Limpo</span>'
-        : `<span class="badge badge-neutral">Prof. ${depth}/${maxDepth} • Chefe ${Math.min(killsHere, bossReq)}/${bossReq}</span>`;
+        : depth >= maxDepth
+          ? `<span class="badge badge-danger">Piso Final • Monstros ${Math.min(floorKills, floorQuota)}/${floorQuota}</span>`
+          : `<span class="badge badge-neutral">Piso ${depth}/${maxDepth} • Monstros ${Math.min(floorKills, floorQuota)}/${floorQuota}</span>`;
+
       mainAreaHtml = `
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
@@ -2561,8 +2606,8 @@
             ${
               !hasTrophy && depth < maxDepth
                 ? canPushDeeper
-                  ? `<button type="button" class="btn btn-danger btn-sm" data-action="push-deeper">Descer (${depth + 1}/${maxDepth})</button>`
-                  : `<button type="button" class="btn btn-ghost btn-sm" disabled>Prof. +1 em ${p.depthProgress || 0}/${depthThreshold}</button>`
+                  ? `<button type="button" class="btn btn-primary btn-sm" data-action="push-deeper">Descer para Piso ${depth + 1}/${maxDepth}</button>`
+                  : `<button type="button" class="btn btn-ghost btn-sm" disabled>Monstros ${floorKills}/${floorQuota}</button>`
                 : ""
             }
             <button type="button" class="btn btn-heal btn-sm" data-action="camp" ${p.restedInLoc || hasTrophy ? "disabled" : ""}>${p.restedInLoc ? "Acamp. usado" : "Acampar (+1 HP)"}</button>
@@ -2575,7 +2620,9 @@
     el.innerHTML = `
       <header class="hud-sticky">
         <div class="hud-top-flex">
-          <div class="hud-portrait ${portraitClass}"><img src="${escapeHtml(portraitSrc)}" alt="${escapeHtml(heroCls.name)}" onerror="this.onerror=null;this.src='${escapeHtml(heroCls.image)}';" /></div>
+          <div class="hud-portrait ${portraitClass}">
+            <img src="${escapeHtml(portraitSrc)}" alt="${escapeHtml(heroCls.name)}" onerror="this.onerror=null;this.src='${escapeHtml(heroCls.image)}';" />
+          </div>
           <div class="hud-main-col">
             <div class="hud-stats-row">
               <span class="stat-hp">${ICONS.hp} ${p.hp}/${p.maxHp}</span>
@@ -2794,9 +2841,9 @@
       <div class="card">
         <h3 class="card-title">Guia Rápido (v7)</h3>
         <ul class="rules-list">
-          <li><strong>Profundidade e Chefes:</strong> o Chefe desperta na profundidade máxima (T1: 1 • T2–T3: 2 • T4: 3) após atingir a cota de abates.</li>
-          <li><strong>Taverna:</strong> Loja, Rumor e Contratos. Custo de volta: Tier × 4 GP.</li>
-          <li><strong>Aposentadoria:</strong> meta padrão de 200 GP.</li>
+          <li><strong>Pisos e Chefes:</strong> limpe todos os monstros do piso para descer. No piso final, limpar todos desperta o Chefe.</li>
+          <li><strong>Taverna:</strong> Loja (máx. ${MAX_HEAL_ITEMS} curas), Rumor e Contratos. Voltar à Taverna faz os monstros retornarem.</li>
+          <li><strong>Evolução:</strong> bônus permanente de ataque limitado a +${MAX_PERM_ATK_BONUS}.</li>
         </ul>
         <button type="button" class="btn btn-secondary btn-sm" style="margin-top:10px;" data-action="toggle-sound">${state.soundEnabled ? "Som: Ligado" : "Som: Desligado"}</button>
       </div>
@@ -2898,7 +2945,16 @@
   function openLevelUpModal() {
     const box = document.getElementById("levelup-content");
     if (!box) return;
-    const pool = [...LEVEL_PERKS].sort(() => Math.random() - 0.5).slice(0, 2);
+    const availablePerks = LEVEL_PERKS.filter(
+      (p) =>
+        !(
+          p.id === "atk" &&
+          (state.player.permAtkBonus || 0) >= MAX_PERM_ATK_BONUS
+        ),
+    );
+    const pool = [...availablePerks]
+      .sort(() => Math.random() - 0.5)
+      .slice(0, 2);
     box.innerHTML = `<div class="modal-center" style="display:flex;flex-direction:column;gap:10px;">
       <h2 id="levelup-title">Nível ${state.player.level}</h2>
       <p class="muted">Escolha 1 melhoria:</p>
